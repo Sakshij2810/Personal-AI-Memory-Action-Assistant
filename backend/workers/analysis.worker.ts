@@ -18,6 +18,7 @@ import {
   updateAnalysisResult,
 } from "../services/ai/analysis.repository.js";
 import { registerAIProviders } from "../services/ai/register.js";
+import { enqueueEmbeddingJob } from "../helpers/embedding.helper.js";
 import {
   recoverStuckImageAnalysisJobs,
   recoverUnqueuedImageAnalysisJobs,
@@ -93,6 +94,8 @@ export const analysisWorker = new Worker<AnalyzeImageJobData>(
     if (!savedAnalysis) {
       throw new Error(`Analysis record not found for media ${mediaId}.`);
     }
+
+    await enqueueEmbeddingJob(mediaId, userId);
 
     console.log(`Image analysis completed: ${mediaId}`);
 

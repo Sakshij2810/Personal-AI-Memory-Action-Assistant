@@ -106,6 +106,7 @@ describe("Face grouping integration tests", () => {
       ungroupedFaces: 0,
       groupCount: 0,
       groups: [],
+      ungrouped: [],
     });
   });
 

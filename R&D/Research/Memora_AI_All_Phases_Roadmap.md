@@ -481,14 +481,14 @@ PostgreSQL, pgvector, PostgreSQL full-text search, an embedding model, Gemini or
 
 ## 7. Implementation Checkpoints
 
-- [ ] Define the searchable memory data model.
-- [ ] Design embedding and indexing tables with source references.
+- [x] Define the searchable memory data model.
+- [x] Design embedding and indexing tables with source references.
 - [ ] Select and evaluate suitable text and image-text embedding models.
-- [ ] Implement the embedding generation pipeline.
-- [ ] Implement pgvector storage and indexing.
+- [x] Implement the embedding generation pipeline.
+- [x] Implement pgvector storage and indexing.
 - [ ] Implement structured SQL retrieval.
 - [ ] Implement keyword retrieval.
-- [ ] Implement semantic vector retrieval.
+- [x] Implement semantic vector retrieval.
 - [ ] Implement hybrid retrieval and result merging.
 - [ ] Evaluate reranking strategies.
 - [ ] Integrate LangChain for appropriate model and retrieval components.
@@ -500,7 +500,7 @@ PostgreSQL, pgvector, PostgreSQL full-text search, an embedding model, Gemini or
 - [ ] Build the conversational chat interface.
 - [ ] Implement conversation persistence and follow-up context.
 - [ ] Test semantic searches with realistic and varied user queries.
-- [ ] Test cross-user data isolation.
+- [x] Test cross-user data isolation.
 - [ ] Create a small retrieval evaluation dataset.
 
 ## 8. Skills to Gain

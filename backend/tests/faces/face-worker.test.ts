@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => {
     recoverStuckFaceProcessingJobs: vi.fn(),
     recoverUnqueuedFaceProcessingJobs: vi.fn(),
     generateFaceCrops: vi.fn(),
+    deleteFaceCropsForMedia: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -92,6 +93,7 @@ vi.mock("../../helpers/face.helper.js", () => ({
 
 vi.mock("../../services/faces/face-crop.service.js", () => ({
   generateFaceCrops: mocks.generateFaceCrops,
+  deleteFaceCropsForMedia: mocks.deleteFaceCropsForMedia,
 }));
 
 import { faceWorker, closeFaceWorker } from "../../workers/face.worker.js";

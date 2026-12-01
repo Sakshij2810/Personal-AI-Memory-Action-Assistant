@@ -1,3 +1,5 @@
+// backend/helper/analysis.helper.ts
+
 import pool from "../config/db.js";
 import imageAnalysisQueue from "../queues/analysis.queue.js";
 import { updateAnalysisStatus } from "../services/ai/analysis.repository.js";

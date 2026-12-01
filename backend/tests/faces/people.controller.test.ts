@@ -218,6 +218,7 @@ describe("People controller tests", () => {
       expect(confirmPersonIdentity).toHaveBeenCalledWith({
         userId: USER_ID,
         name: "Alice",
+        relationship: "",
         faceIds: [FACE_ID, FACE_ID_2],
       });
 
