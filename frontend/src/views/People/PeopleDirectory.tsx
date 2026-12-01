@@ -176,7 +176,12 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
                   </div>
 
                   <h2 className="mt-4 truncate text-lg font-semibold text-gray-900">
-                    {person.name}
+                    {person.name}{" "}
+                    {person.relationship && (
+                      <span className="text-sm text-gray-500 font-medium">
+                        ({person.relationship})
+                      </span>
+                    )}
                   </h2>
 
                   <p className="mt-1 text-sm text-gray-500">

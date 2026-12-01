@@ -38,11 +38,24 @@ export interface FaceGroupsResponse {
   ungroupedFaces: number;
   groupCount: number;
   groups: FaceCandidateGroup[];
+  ungrouped: UngroupedFace[];
+}
+
+export interface UngroupedFace {
+  faceId: string;
+  mediaFileId: string;
+  filename: string;
+  thumbnailKey: string | null;
+  faceNumber: number;
+  boundingBox: FaceBoundingBox;
+  detectionConfidence: number;
+  cropUrl: string;
 }
 
 export interface PersonSummary {
   id: string;
   name: string;
+  relationship: string | null;
   faceCount: number;
   photoCount: number;
   representativeFaceId: string | null;
@@ -69,6 +82,7 @@ export interface PersonGalleryResponse {
   person: {
     id: string;
     name: string;
+    relationship: string | null;
     faceCount: number;
     photoCount: number;
     createdAt: string;
@@ -78,6 +92,7 @@ export interface PersonGalleryResponse {
 
 export interface ConfirmPersonInput {
   name: string;
+  relationship?: string | null;
   faceIds: string[];
 }
 
@@ -87,6 +102,7 @@ export interface ConfirmPersonResponse {
   person: {
     id: string;
     name: string;
+    relationship: string | null;
     createdAt: string;
     faceCount: number;
   };

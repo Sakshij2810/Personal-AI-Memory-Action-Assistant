@@ -260,3 +260,12 @@ ON detected_faces(media_file_id);
 SELECT extname, extversion
 FROM pg_extension
 WHERE extname = 'vector';
+
+
+
+
+-- Add relationship information to people.
+-- Existing records remain valid with relationship = NULL.
+
+ALTER TABLE people
+ADD COLUMN IF NOT EXISTS relationship VARCHAR(100);

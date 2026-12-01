@@ -156,11 +156,6 @@ WHERE extname = 'vector';
 
 
 
-SELECT * FROM detected_faces;
-SELECT * FROM media_analysis;
-SELECT * FROM media_files;
-SELECT * FROM users;
-
 
 
 -- Users should remain
@@ -230,3 +225,40 @@ SELECT
         WHERE face_processing_status = 'failed'
     ) AS failed
 FROM media_files;
+
+
+
+
+BEGIN;
+
+DO $$
+DECLARE
+    table_record RECORD;
+BEGIN
+    FOR table_record IN
+        SELECT tablename
+        FROM pg_tables
+        WHERE schemaname = 'public'
+          AND tablename <> 'users'
+    LOOP
+        EXECUTE format(
+            'TRUNCATE TABLE public.%I CASCADE',
+            table_record.tablename
+        );
+    END LOOP;
+END $$;
+
+COMMIT;
+
+
+
+SELECT * FROM detected_faces;
+SELECT * FROM media_analysis;
+SELECT * FROM media_files;
+SELECT * FROM users;
+SELECT * FROM people;
+
+
+SELECT id, name, relationship
+FROM people
+ORDER BY created_at DESC;

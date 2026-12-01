@@ -9,6 +9,7 @@ import {
   FaceRecord,
   FaceSimilaritySearchResult,
   SimilarFace,
+  UngroupedFace,
 } from "./types.js";
 
 export const markFaceProcessingStarted = async (mediaId: string) => {
@@ -271,6 +272,10 @@ export const findFaceGroups = async (
       ungroupedFaces: totalFaces,
       groupCount: 0,
       groups: [],
+      ungrouped: faces.map((face) => ({
+        ...face,
+        cropUrl: `/api/v1/faces/${face.faceId}/image`,
+      })),
     };
   }
 
@@ -454,9 +459,19 @@ export const findFaceGroups = async (
   }
 
   const candidateGroups: FaceCandidateGroup[] = [];
+  const ungrouped: UngroupedFace[] = [];
 
   for (const members of membersByRoot.values()) {
     if (members.length < 2) {
+      if (members.length === 1) {
+        const face = members[0];
+
+        ungrouped.push({
+          ...face,
+          cropUrl: `/api/v1/faces/${face.faceId}/image`,
+        });
+      }
+
       continue;
     }
 
@@ -485,6 +500,13 @@ export const findFaceGroups = async (
     });
   }
 
+  ungrouped.sort(
+    (a, b) =>
+      a.filename.localeCompare(b.filename) ||
+      a.faceNumber - b.faceNumber ||
+      a.faceId.localeCompare(b.faceId),
+  );
+
   // Stable ordering for easier testing and UI rendering.
   candidateGroups.sort((a, b) => {
     const firstA = a.members[0]?.faceId ?? "";
@@ -508,6 +530,7 @@ export const findFaceGroups = async (
     ungroupedFaces: totalFaces - groupedFaces,
     groupCount: candidateGroups.length,
     groups: candidateGroups,
+    ungrouped,
   };
 };
 

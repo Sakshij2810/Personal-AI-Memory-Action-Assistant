@@ -247,6 +247,10 @@ export const confirmPerson = async (req: Request, res: Response) => {
     }
 
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const relationship =
+      typeof req.body?.relationship === "string"
+        ? req.body.relationship.trim()
+        : "";
 
     const faceIds: unknown = req.body?.faceIds;
 
@@ -259,7 +263,7 @@ export const confirmPerson = async (req: Request, res: Response) => {
 
     if (
       !Array.isArray(faceIds) ||
-      faceIds.length < 2 ||
+      faceIds.length < 1 ||
       faceIds.length > 200 ||
       !faceIds.every(
         (id): id is string =>
@@ -272,13 +276,14 @@ export const confirmPerson = async (req: Request, res: Response) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Provide 2–200 unique valid face IDs.",
+        message: "Provide 1–200 unique valid face IDs.",
       });
     }
 
     const person = await confirmPersonIdentity({
       userId,
       name,
+      relationship,
       faceIds,
     });
 

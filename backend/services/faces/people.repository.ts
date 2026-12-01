@@ -23,6 +23,26 @@ const normalizePersonName = (name: string): string => {
   return normalizedName;
 };
 
+const normalizePersonRelationship = (
+  relationship: string | null | undefined,
+): string | null => {
+  const normalizedRelationship =
+    typeof relationship === "string" && relationship.trim()
+      ? relationship.trim()
+      : null;
+
+  if (normalizedRelationship && normalizedRelationship.length > 100) {
+    throw Object.assign(
+      new Error("Relationship cannot exceed 100 characters."),
+      {
+        code: "INVALID_RELATIONSHIP",
+      },
+    );
+  }
+
+  return normalizedRelationship;
+};
+
 const handleRepositoryError = (error: unknown): never => {
   const pgError = error as {
     code?: string;
@@ -69,9 +89,11 @@ const lockPeopleForUser = async (
 export const confirmPersonIdentity = async ({
   userId,
   name,
+  relationship,
   faceIds,
 }: ConfirmPersonInput): Promise<ConfirmedPerson> => {
   const normalizedName = normalizePersonName(name);
+  const normalizedRelationship = normalizePersonRelationship(relationship);
 
   if (faceIds.length === 0) {
     throw Object.assign(new Error("At least one face must be selected."), {
@@ -129,11 +151,11 @@ export const confirmPersonIdentity = async ({
 
     const personResult = await client.query(
       `
-      INSERT INTO people (user_id, name)
-      VALUES ($1, $2)
-      RETURNING id, name, created_at
+      INSERT INTO people (user_id, name, relationship)
+      VALUES ($1, $2, $3)
+      RETURNING id, name, relationship, created_at
       `,
-      [userId, normalizedName],
+      [userId, normalizedName, normalizedRelationship],
     );
 
     const person = personResult.rows[0];
@@ -152,6 +174,7 @@ export const confirmPersonIdentity = async ({
     return {
       id: person.id,
       name: person.name,
+      relationship: person.relationship,
       createdAt: person.created_at,
       faceCount: faceIds.length,
     };
@@ -162,7 +185,6 @@ export const confirmPersonIdentity = async ({
     client.release();
   }
 };
-
 // --------------------------------- Get People ---------------------------------
 
 export const getPeopleForUser = async (
@@ -173,6 +195,7 @@ export const getPeopleForUser = async (
     SELECT
       p.id,
       p.name,
+      p.relationship,
       p.created_at,
       COUNT(DISTINCT pf.face_id)::int AS face_count,
       COUNT(DISTINCT df.media_file_id)::int AS photo_count,
@@ -185,7 +208,7 @@ export const getPeopleForUser = async (
     LEFT JOIN detected_faces df ON df.id = pf.face_id
     LEFT JOIN media_files mf ON mf.id = df.media_file_id
     WHERE p.user_id = $1
-    GROUP BY p.id, p.name, p.created_at
+    GROUP BY p.id, p.name, p.relationship, p.created_at
     HAVING COUNT(pf.face_id) > 0
     ORDER BY p.created_at DESC
     `,
@@ -195,6 +218,7 @@ export const getPeopleForUser = async (
   const people: PersonSummary[] = result.rows.map((row) => ({
     id: row.id,
     name: row.name,
+    relationship: row.relationship,
     faceCount: row.face_count,
     photoCount: row.photo_count,
     representativeFaceId: row.representative_face_id,
@@ -218,6 +242,7 @@ export const getPersonGalleryForUser = async (
     SELECT
       p.id,
       p.name,
+      p.relationship,
       p.created_at,
       COUNT(DISTINCT pf.face_id)::int AS face_count,
       COUNT(DISTINCT df.media_file_id)::int AS photo_count
@@ -227,7 +252,7 @@ export const getPersonGalleryForUser = async (
     LEFT JOIN media_files mf ON mf.id = df.media_file_id
     WHERE p.id = $1
       AND p.user_id = $2
-    GROUP BY p.id, p.name, p.created_at
+    GROUP BY p.id, p.name, p.relationship,  p.created_at
     `,
     [personId, userId],
   );
@@ -264,6 +289,7 @@ export const getPersonGalleryForUser = async (
     person: {
       id: person.id,
       name: person.name,
+      relationship: person.relationship,
       faceCount: person.face_count,
       photoCount: person.photo_count,
       createdAt: person.created_at,
@@ -668,6 +694,7 @@ export const splitPersonForUser = async ({
     return {
       id: newPerson.id,
       name: newPerson.name,
+      relationship: newPerson.relationship,
       createdAt: newPerson.created_at,
       faceCount: faceIds.length,
     };

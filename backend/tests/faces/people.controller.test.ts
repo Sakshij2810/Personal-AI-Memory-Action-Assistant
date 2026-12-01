@@ -127,16 +127,47 @@ describe("People controller tests", () => {
       expect(confirmPersonIdentity).not.toHaveBeenCalled();
     });
 
-    it("rejects fewer than two face IDs", async () => {
+    it("rejects an empty face selection", async () => {
       const { req, res } = createMocks({
         userId: USER_ID,
-        body: { name: "Alice", faceIds: [FACE_ID] },
+        body: { name: "Alice", faceIds: [] },
       });
 
       await confirmPerson(req, res);
 
       expectStatus(res, 400);
       expect(confirmPersonIdentity).not.toHaveBeenCalled();
+    });
+
+    it("confirms a person with a single face", async () => {
+      const person = {
+        id: PERSON_ID,
+        name: "Alice",
+        relationship: null,
+        faceCount: 1,
+      };
+
+      vi.mocked(confirmPersonIdentity).mockResolvedValue(person as never);
+
+      const { req, res } = createMocks({
+        userId: USER_ID,
+        body: {
+          name: "Alice",
+          relationship: "",
+          faceIds: [FACE_ID],
+        },
+      });
+
+      await confirmPerson(req, res);
+
+      expectStatus(res, 201);
+
+      expect(confirmPersonIdentity).toHaveBeenCalledWith({
+        userId: USER_ID,
+        name: "Alice",
+        relationship: "",
+        faceIds: [FACE_ID],
+      });
     });
 
     it("rejects invalid face IDs", async () => {

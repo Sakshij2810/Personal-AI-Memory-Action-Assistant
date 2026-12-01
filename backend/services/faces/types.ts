@@ -57,8 +57,8 @@ export interface FaceGroupingResult {
   ungroupedFaces: number;
   groupCount: number;
   groups: FaceCandidateGroup[];
+  ungrouped: UngroupedFace[];
 }
-
 export interface FaceRecord {
   faceId: string;
   mediaFileId: string;
@@ -67,6 +67,10 @@ export interface FaceRecord {
   faceNumber: number;
   boundingBox: FaceBoundingBox;
   detectionConfidence: number;
+}
+
+export interface UngroupedFace extends FaceRecord {
+  cropUrl: string;
 }
 
 export interface FacePair {
@@ -80,12 +84,14 @@ export interface FacePair {
 export interface ConfirmPersonInput {
   userId: string;
   name: string;
+  relationship?: string | null;
   faceIds: string[];
 }
 
 export interface ConfirmedPerson {
   id: string;
   name: string;
+  relationship: string | null;
   createdAt: Date;
   faceCount: number;
 }
@@ -93,6 +99,7 @@ export interface ConfirmedPerson {
 export interface PersonSummary {
   id: string;
   name: string;
+  relationship: string | null;
   faceCount: number;
   photoCount: number;
   representativeFaceId: string | null;
@@ -112,6 +119,7 @@ export interface PersonGallery {
   person: {
     id: string;
     name: string;
+    relationship: string | null;
     faceCount: number;
     photoCount: number;
     createdAt: Date;

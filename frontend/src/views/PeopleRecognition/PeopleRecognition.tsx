@@ -10,7 +10,23 @@ import {
 import { useFaceGroups } from "../../hooks/useFaceGroups";
 import { useConfirmPerson } from "../../hooks/useConfirmPerson";
 
-import type { FaceCandidateGroup, FaceGroupMember } from "../../apis/types";
+import type {
+  FaceCandidateGroup,
+  FaceGroupMember,
+  UngroupedFace,
+} from "../../apis/types";
+import CustomInputField from "../../components/form/CustomInputField";
+import { useAssignFacesToPerson } from "../../hooks/useAssignFacesToPerson";
+import { usePeople } from "../../hooks/usePeople";
+
+type ReviewableFace = FaceGroupMember | UngroupedFace;
+
+interface SelectedFaceReview {
+  title: string;
+  members: ReviewableFace[];
+  faceCount: number;
+  photoCount: number;
+}
 
 const getRepresentativeMember = (
   group: FaceCandidateGroup,
@@ -51,24 +67,35 @@ const getErrorMessage = (error: unknown): string => {
 
 const PeopleRecognition = () => {
   const [threshold, setThreshold] = useState(0.45);
-  const [selectedGroup, setSelectedGroup] = useState<FaceCandidateGroup | null>(
-    null,
-  );
   const [personName, setPersonName] = useState("");
+  const [relationship, setRelationship] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
+  const [selectedReview, setSelectedReview] =
+    useState<SelectedFaceReview | null>(null);
+  const [selectedPersonId, setSelectedPersonId] = useState("");
+
+  console.log("relationship....", relationship);
+  console.log("personName....", personName);
 
   const { data, isPending, isError, isFetching, refetch } =
     useFaceGroups(threshold);
+  const { data: peopleData, isPending: isPeoplePending } = usePeople();
 
   const confirmPersonMutation = useConfirmPerson();
+  const assignFacesMutation = useAssignFacesToPerson();
 
-  const isSubmitting = confirmPersonMutation.isPending;
+  const selectedPerson = peopleData?.people.find(
+    (person) => person.id === selectedPersonId,
+  );
+
+  const isSubmitting =
+    confirmPersonMutation.isPending || assignFacesMutation.isPending;
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-  const getFaceImageUrl = (member: FaceGroupMember) =>
-    `${backendUrl}${member.cropUrl}`;
+  const getFaceImageUrl = (face: ReviewableFace) =>
+    `${backendUrl}${face.cropUrl}`;
 
   const getOriginalImageUrl = (mediaFileId: string) =>
     `${backendUrl}/api/v1/media/${mediaFileId}/thumbnail`;
@@ -76,8 +103,10 @@ const PeopleRecognition = () => {
   const closeModal = () => {
     if (isSubmitting) return;
 
-    setSelectedGroup(null);
+    setSelectedReview(null);
+    setSelectedPersonId("");
     setPersonName("");
+    setRelationship("");
     setSubmitError("");
   };
 
@@ -86,24 +115,17 @@ const PeopleRecognition = () => {
   ) => {
     event.preventDefault();
 
-    if (!selectedGroup || isSubmitting) return;
+    if (!selectedReview || isSubmitting) return;
 
-    const name = personName.trim();
+    const faceIds = selectedReview.members.map((member) => member.faceId);
 
-    if (name.length < 1 || name.length > 100) {
-      setSubmitError("Name must contain between 1 and 100 characters.");
-      return;
-    }
-
-    const faceIds = selectedGroup.members.map((member) => member.faceId);
-
-    if (faceIds.length < 2 || faceIds.length > 200) {
-      setSubmitError("This group contains an invalid number of faces.");
+    if (faceIds.length < 1 || faceIds.length > 200) {
+      setSubmitError("Invalid number of faces.");
       return;
     }
 
     if (new Set(faceIds).size !== faceIds.length) {
-      setSubmitError("This group contains duplicate faces.");
+      setSubmitError("Duplicate faces detected.");
       return;
     }
 
@@ -111,21 +133,53 @@ const PeopleRecognition = () => {
     setSubmitSuccess("");
 
     try {
-      const result = await confirmPersonMutation.mutateAsync({
-        name,
-        faceIds,
-      });
+      if (selectedPersonId && !selectedPerson) {
+        setSubmitError(
+          "Selected person could not be found. Please select again.",
+        );
+        return;
+      }
 
-      setSubmitSuccess(result.message || `${name} was successfully confirmed.`);
+      // Existing person selected: assign faces to that person's group.
+      if (selectedPerson) {
+        await assignFacesMutation.mutateAsync({
+          targetPersonId: selectedPerson.id,
+          faceIds,
+        });
 
-      setSelectedGroup(null);
+        setSubmitSuccess(
+          `${faceIds.length} face(s) successfully added to ${selectedPerson.name}.`,
+        );
+      } else {
+        // No existing person selected: create a new person.
+        const name = personName.trim();
+
+        if (name.length < 1 || name.length > 100) {
+          setSubmitError("Name must contain between 1 and 100 characters.");
+          return;
+        }
+
+        const result = await confirmPersonMutation.mutateAsync({
+          name,
+          relationship: relationship.trim() || null,
+          faceIds,
+        });
+
+        setSubmitSuccess(
+          result.message || `${name} was successfully confirmed.`,
+        );
+      }
+
+      setSelectedReview(null);
+      setSelectedPersonId("");
       setPersonName("");
+      setRelationship("");
     } catch (error) {
       setSubmitError(getErrorMessage(error));
     }
   };
 
-  const renderGroupPhoto = (member: FaceGroupMember) => (
+  const renderGroupPhoto = (member: ReviewableFace) => (
     <div
       key={member.faceId}
       className="overflow-hidden rounded-xl border border-gray-200 bg-white"
@@ -147,9 +201,11 @@ const PeopleRecognition = () => {
 
         <p className="mt-1 text-xs text-gray-400">Face #{member.faceNumber}</p>
 
-        <p className="mt-1 text-xs text-gray-500">
-          Similarity: {(member.maxSimilarityToGroup * 100).toFixed(1)}%
-        </p>
+        {"maxSimilarityToGroup" in member && (
+          <p className="mt-1 text-xs text-gray-500">
+            Similarity: {(member.maxSimilarityToGroup * 100).toFixed(1)}%
+          </p>
+        )}
       </div>
     </div>
   );
@@ -224,8 +280,9 @@ const PeopleRecognition = () => {
               value={threshold}
               onChange={(event) => {
                 setThreshold(Number(event.target.value));
-                setSelectedGroup(null);
+                setSelectedReview(null);
                 setPersonName("");
+                setRelationship("");
                 setSubmitError("");
                 setSubmitSuccess("");
               }}
@@ -279,18 +336,22 @@ const PeopleRecognition = () => {
           </div>
         )}
 
-        {!isPending && !isError && data && data.groups.length === 0 && (
-          <div className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-20 text-center">
-            <FiImage className="mx-auto mb-4 text-4xl text-gray-300" />
-            <h2 className="text-lg font-semibold text-gray-800">
-              No candidate groups found
-            </h2>
-            <p className="mt-2 text-sm text-gray-500">
-              Upload more photographs containing faces to discover potential
-              matches.
-            </p>
-          </div>
-        )}
+        {!isPending &&
+          !isError &&
+          data &&
+          data.groups.length === 0 &&
+          data.ungrouped.length === 0 && (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-20 text-center">
+              <FiImage className="mx-auto mb-4 text-4xl text-gray-300" />
+              <h2 className="text-lg font-semibold text-gray-800">
+                No candidate groups found
+              </h2>
+              <p className="mt-2 text-sm text-gray-500">
+                Upload more photographs containing faces to discover potential
+                matches.
+              </p>
+            </div>
+          )}
 
         {!isPending && !isError && data && data.groups.length > 0 && (
           <>
@@ -313,8 +374,15 @@ const PeopleRecognition = () => {
                     key={group.groupId}
                     type="button"
                     onClick={() => {
-                      setSelectedGroup(group);
+                      setSelectedReview({
+                        title: "Review candidate group",
+                        members: group.members,
+                        faceCount: group.faceCount,
+                        photoCount: group.photoCount,
+                      });
+
                       setPersonName("");
+                      setRelationship("");
                       setSubmitError("");
                       setSubmitSuccess("");
                     }}
@@ -360,7 +428,7 @@ const PeopleRecognition = () => {
         )}
       </div>
 
-      {selectedGroup && (
+      {selectedReview && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={closeModal}
@@ -368,18 +436,18 @@ const PeopleRecognition = () => {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Review candidate face group"
+            aria-label={selectedReview.title}
             className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-5 md:p-7"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">
-                  Review candidate group
+                  {selectedReview.title}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  {selectedGroup.faceCount} faces across{" "}
-                  {selectedGroup.photoCount} photographs
+                  {selectedReview.faceCount} faces across{" "}
+                  {selectedReview.photoCount} photographs
                 </p>
               </div>
 
@@ -394,39 +462,92 @@ const PeopleRecognition = () => {
             </div>
 
             <div className="mb-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-              These faces are AI-generated suggestions. Review them before
-              confirming that they belong to the same person.
+              {selectedReview.faceCount === 1
+                ? "This face has not been assigned to a person. Confirm its identity before continuing."
+                : "These faces are AI-generated suggestions. Review them before confirming that they belong to the same person."}
             </div>
 
             <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-              {selectedGroup.members.map(renderGroupPhoto)}
+              {selectedReview.members.map(renderGroupPhoto)}
             </div>
 
             <form
               onSubmit={handleConfirmPerson}
               className="border-t border-gray-200 pt-5"
             >
-              <label
-                htmlFor="person-name"
-                className="mb-2 block text-sm font-semibold text-gray-800"
-              >
-                Who is this person?
-              </label>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Who is this person?
+                  </label>
 
-              <input
-                id="person-name"
-                type="text"
-                value={personName}
-                onChange={(event) => {
-                  setPersonName(event.target.value);
-                  setSubmitError("");
-                }}
-                placeholder="Enter a name (e.g. Mother, Father)"
-                maxLength={100}
-                required
-                disabled={isSubmitting}
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-gray-700 disabled:bg-gray-100"
-              />
+                  <select
+                    value={selectedPersonId}
+                    onChange={(event) => {
+                      setSelectedPersonId(event.target.value);
+                      setSubmitError("");
+                    }}
+                    disabled={isPeoplePending || isSubmitting}
+                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-800 outline-none focus:border-gray-600 disabled:cursor-not-allowed disabled:bg-gray-100"
+                  >
+                    <option value="">+ Create new person</option>
+
+                    {peopleData?.people.map((person) => (
+                      <option key={person.id} value={person.id}>
+                        {person.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  {selectedPerson && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      This face will be added to {selectedPerson.name}'s
+                      existing group.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Relationship
+                  </label>
+
+                  {selectedPerson ? (
+                    <input
+                      type="text"
+                      value={selectedPerson.relationship || ""}
+                      readOnly
+                      className="w-full cursor-not-allowed rounded-lg border border-gray-300 bg-gray-100 px-4 py-3 text-sm text-gray-600"
+                    />
+                  ) : (
+                    <CustomInputField
+                      label=""
+                      value={relationship}
+                      onChange={(value) => {
+                        setRelationship(value);
+                        setSubmitError("");
+                      }}
+                      placeholder="Enter relationship (e.g. Mother, Friend, Colleague)"
+                      className="px-4 py-3 text-sm"
+                    />
+                  )}
+                </div>
+
+                {!selectedPerson && (
+                  <div className="md:col-span-2">
+                    <CustomInputField
+                      label="New person's name"
+                      value={personName}
+                      onChange={(value) => {
+                        setPersonName(value);
+                        setSubmitError("");
+                      }}
+                      placeholder="Enter a name (e.g. Mother, Father)"
+                      className="px-4 py-3 text-sm"
+                    />
+                  </div>
+                )}
+              </div>
 
               {submitError && (
                 <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
@@ -446,15 +567,90 @@ const PeopleRecognition = () => {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || !personName.trim()}
+                  disabled={
+                    isSubmitting ||
+                    (selectedPersonId ? !selectedPerson : !personName.trim())
+                  }
                   className="rounded-lg bg-black px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {isSubmitting ? "Confirming..." : "Confirm Person"}
+                  {isSubmitting
+                    ? "Saving..."
+                    : selectedPerson
+                      ? "Add to Existing Person"
+                      : "Confirm New Person"}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {!isPending && !isError && data && data.ungrouped.length > 0 && (
+        <section className="mt-10">
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold text-gray-900">
+              Individual faces
+            </h2>
+
+            <p className="mt-1 text-sm text-gray-500">
+              {data.ungrouped.length} faces that haven't been grouped with other
+              faces. You can identify them individually.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+            {data.ungrouped.map((face, index) => (
+              <button
+                key={face.faceId}
+                type="button"
+                onClick={() => {
+                  setSelectedReview({
+                    title: "Identify individual face",
+                    members: [face],
+                    faceCount: 1,
+                    photoCount: 1,
+                  });
+
+                  setPersonName("");
+                  setRelationship("");
+                  setSubmitError("");
+                  setSubmitSuccess("");
+                }}
+                className="rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+              >
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-gray-900">
+                    Unknown Face {index + 1}
+                  </p>
+
+                  <span className="rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-600">
+                    Unassigned
+                  </span>
+                </div>
+
+                <div className="flex justify-center">
+                  <div className="h-32 w-32 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                    <img
+                      src={getFaceImageUrl(face)}
+                      alt={`Unassigned face ${index + 1}`}
+                      crossOrigin="use-credentials"
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                </div>
+
+                <p className="mt-3 truncate text-xs text-gray-500">
+                  {face.filename}
+                </p>
+
+                <p className="mt-2 text-xs font-medium text-gray-600">
+                  Identify person →
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

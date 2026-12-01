@@ -10,6 +10,7 @@ import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
 import { getAnalysisByMediaId } from "../services/ai/analysis.repository.js";
 import { enqueueImageAnalysisJobs } from "../helpers/analysis.helper.js";
 import { enqueueFaceProcessingJobs } from "../helpers/face.helper.js";
+import { deleteFaceCropsForMedia } from "../services/faces/face-crop.service.js";
 
 // -------------------------------------------------------------------------- Controllers --------------------------------------------------------------------------
 
@@ -432,152 +433,15 @@ export const getThumbnailImageFile = async (req: Request, res: Response) => {
 
 export const deleteImage = async (req: Request, res: Response) => {
   const userId = req.user?.id;
-  const imageId = req.params.id;
+  const imageId = Array.isArray(req.params.id)
+    ? req.params.id[0]
+    : req.params.id;
 
-  if (!userId) {
-    return res.status(401).json({
+  if (!imageId) {
+    return res.status(400).json({
       success: false,
-      message: "Unauthorized",
+      message: "Invalid image ID.",
     });
-  }
-
-  const client = await pool.connect();
-
-  try {
-    // 1. Start transaction.
-    await client.query("BEGIN");
-
-    // 2. Find image and lock its database record.
-    // FOR UPDATE locks the PostgreSQL record during our deletion transaction.
-    const imageResult = await client.query(
-      `
-      SELECT storage_key, thumbnail_key
-      FROM media_files
-      WHERE id = $1 AND user_id = $2
-      FOR UPDATE 
-      `,
-      [imageId, userId],
-    );
-
-    if (imageResult.rows.length === 0) {
-      await client.query("ROLLBACK");
-
-      return res.status(404).json({
-        success: false,
-        message: "Image not found.",
-      });
-    }
-
-    const { storage_key, thumbnail_key } = imageResult.rows[0];
-
-    // 3. Resolve storage directories.
-    const storageDirectory = mediaStorageDir;
-
-    const thumbnailDirectory = mediaThumbnailDir;
-
-    // 4. Resolve file paths.
-    const imagePath = path.resolve(storageDirectory, storage_key);
-
-    const thumbnailPath = thumbnail_key
-      ? path.resolve(thumbnailDirectory, thumbnail_key)
-      : null;
-
-    // 5. Validate paths to prevent path traversal.
-    const isSafePath = (directory: string, filePath: string) => {
-      const relativePath = path.relative(directory, filePath);
-
-      return (
-        relativePath !== "" &&
-        !relativePath.startsWith(`..${path.sep}`) &&
-        relativePath !== ".." &&
-        !path.isAbsolute(relativePath)
-      );
-    };
-
-    if (
-      !isSafePath(storageDirectory, imagePath) ||
-      (thumbnailPath && !isSafePath(thumbnailDirectory, thumbnailPath))
-    ) {
-      await client.query("ROLLBACK");
-
-      return res.status(400).json({
-        success: false,
-        message: "Invalid file path.",
-      });
-    }
-
-    // 6. Delete the database record.
-    const deleteResult = await client.query(
-      `
-      DELETE FROM media_files
-      WHERE id = $1 AND user_id = $2
-      RETURNING id
-      `,
-      [imageId, userId],
-    );
-
-    if (deleteResult.rowCount === 0) {
-      await client.query("ROLLBACK");
-
-      return res.status(404).json({
-        success: false,
-        message: "Image not found.",
-      });
-    }
-
-    // 7. Commit database deletion.
-    await client.query("COMMIT");
-
-    // 8. Safely delete physical files.
-    const deleteFile = async (filePath: string) => {
-      try {
-        await fs.unlink(filePath);
-        return true;
-      } catch (error: unknown) {
-        // Missing files are already effectively deleted.
-        if (
-          typeof error === "object" &&
-          error !== null &&
-          "code" in error &&
-          error.code === "ENOENT"
-        ) {
-          return true;
-        }
-
-        console.error(`File deletion failed: ${filePath}`, error);
-        return false;
-      }
-    };
-
-    const [originalDeleted, thumbnailDeleted] = await Promise.all([
-      deleteFile(imagePath),
-      thumbnailPath ? deleteFile(thumbnailPath) : Promise.resolve(true),
-    ]);
-
-    const cleanupComplete = originalDeleted && thumbnailDeleted;
-
-    // 9. Return cleanup result.
-    return res.status(200).json({
-      success: true,
-      metadataDeleted: true,
-      originalDeleted,
-      thumbnailDeleted,
-      cleanupComplete,
-      message: cleanupComplete
-        ? "Image and thumbnail deleted successfully."
-        : "Image metadata deleted, but some physical files could not be removed.",
-    });
-  } catch (error: unknown) {
-    await client.query("ROLLBACK").catch(() => undefined);
-
-    console.error("Delete image error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to delete image.",
-    });
-  } finally {
-    client.release();
   }
 };
 

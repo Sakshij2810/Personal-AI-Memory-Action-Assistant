@@ -19,7 +19,10 @@ import {
   recoverStuckFaceProcessingJobs,
   recoverUnqueuedFaceProcessingJobs,
 } from "../helpers/face.helper.js";
-import { generateFaceCrops } from "../services/faces/face-crop.service.js";
+import {
+  deleteFaceCropsForMedia,
+  generateFaceCrops,
+} from "../services/faces/face-crop.service.js";
 import type { DetectedFaceInput } from "../services/faces/types.js";
 
 type DetectedFaceDetection = Omit<DetectedFaceInput, "cropKey">;
@@ -211,8 +214,10 @@ export const faceWorker = new Worker<ProcessFaceJobData>(
     const saved = await saveDetectedFaces(mediaId, userId, facesWithCrops);
 
     if (!saved) {
+      await deleteFaceCropsForMedia(mediaId);
+
       console.log(
-        `Media ${mediaId} was deleted before face results could be saved.`,
+        `Media ${mediaId} was deleted before face results could be saved. Face crops cleaned up.`,
       );
 
       return { success: true, skipped: true, mediaId };
