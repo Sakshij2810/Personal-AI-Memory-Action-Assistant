@@ -10,7 +10,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 
 # Initialize FastAPI application
 app = FastAPI(
-    title="Memora AI Face Service",
+    title="MemoSphere AI Face Service",
     description="Face detection and embedding generation service",
     version="1.0.0"
 )

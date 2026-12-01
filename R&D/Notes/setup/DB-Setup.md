@@ -1,4 +1,4 @@
-PostgreSQL commands – Memora AI
+PostgreSQL commands – MemoSphere AI
 
 1. Check whether PostgreSQL is installed
    brew list | grep postgresql

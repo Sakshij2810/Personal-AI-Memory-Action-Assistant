@@ -72,7 +72,7 @@ const Sidebar = ({ user }: SidebarProps) => {
               transition={{ duration: 0.15 }}
               className="font-extrabold text-sm tracking-tight text-[#0A0A0A] whitespace-nowrap"
             >
-              MemoraAI
+              MemoSphereAI
             </motion.span>
           </div>
         )}

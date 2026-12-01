@@ -1,6 +1,6 @@
 
 -- backend/schema.sql
--- Creates the complete database structure for Memora AI.
+-- Creates the complete database structure for MemoSphere AI.
 -- Run this file when setting up a fresh database.
 
 -- =========================================================

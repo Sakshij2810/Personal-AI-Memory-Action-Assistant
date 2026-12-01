@@ -49,7 +49,7 @@ const Home = () => {
           </div>
 
           <span className="font-extrabold text-base tracking-tight text-[#0A0A0A]">
-            Memora AI
+            MemoSphere AI
           </span>
         </div>
 
@@ -94,9 +94,9 @@ const Home = () => {
             transition={{ duration: 0.55, delay: 0.2 }}
             className="text-black/45 text-sm leading-relaxed max-w-md mx-auto mb-6 [text-shadow:0_2px_10px_rgba(0,0,0,0.06)]"
           >
-            Memora AI brings your photos, videos, documents and life experiences
-            together. Find forgotten moments, connect memories and rediscover
-            the details that matter — all with the power of AI.
+            MemoSphere AI brings your photos, videos, documents and life
+            experiences together. Find forgotten moments, connect memories and
+            rediscover the details that matter — all with the power of AI.
           </motion.p>
 
           <motion.div
@@ -132,7 +132,7 @@ const Home = () => {
         >
           <img
             src={dashboard}
-            alt="Memora AI personal memory dashboard preview"
+            alt="MemoSphere AI personal memory dashboard preview"
             className="w-full h-auto object-cover block"
           />
         </motion.div>
@@ -202,11 +202,13 @@ const Home = () => {
             <GiArtificialHive size={11} color="white" />
           </div>
 
-          <span className="font-bold text-xs text-[#0A0A0A]/70">Memora AI</span>
+          <span className="font-bold text-xs text-[#0A0A0A]/70">
+            MemoSphere AI
+          </span>
         </div>
 
         <div className="text-black/50 text-xs">
-          © {new Date().getFullYear()} Memora AI · Your Life. Your Memories.
+          © {new Date().getFullYear()} MemoSphere AI · Your Life. Your Memories.
           Your AI.
         </div>
       </footer>

@@ -53,7 +53,7 @@ const LoginModel = ({ onClose }: LoginModelProps) => {
           <h2 className="text-lg font-bold text-center mb-2 text-white">
             Sign In to{" "}
             <span className="font-extrabold text-lg tracking-tight text-white">
-              MemoraAI
+              MemoSphereAI
             </span>
           </h2>
           <p className="text-white/45 text-center text-xs">

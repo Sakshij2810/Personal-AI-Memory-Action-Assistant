@@ -1,4 +1,4 @@
-# Memora AI — Future Improvements
+# MemoSphere AI — Future Improvements
 
 - [ ] **Gemini API Rate Limits & Quota:** Handle 429, 503, and 504 errors with provider-aware retries and request throttling.
 - [ ] **Analysis Failure & Reprocessing:** Add a mechanism to retry failed image-analysis jobs.

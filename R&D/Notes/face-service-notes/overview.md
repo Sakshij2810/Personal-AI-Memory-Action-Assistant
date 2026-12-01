@@ -1,10 +1,10 @@
-# Memora AI — Face Service
+# MemoSphere AI — Face Service
 
 ## 1. Overview
 
 The Face Service is an independent Python-based microservice responsible for detecting human faces in photographs and generating numerical face embeddings.
 
-It is a component of Memora AI's Face Detection & Face Embeddings phase.
+It is a component of MemoSphere AI's Face Detection & Face Embeddings phase.
 
 Its primary responsibilities are:
 
@@ -21,7 +21,7 @@ The service uses locally hosted computer vision models, so face detection and em
 The Face Service follows a microservice architecture.
 
 ```text
-                 Memora AI
+                 MemoSphere AI
                      |
                      |
               Node.js Backend
@@ -116,7 +116,7 @@ The generated embeddings are numerical representations, not names or identity la
 
 ### Step 1: Python environment setup
 
-Created a separate `face-service` directory inside the Memora AI repository.
+Created a separate `face-service` directory inside the MemoSphere AI repository.
 
 Installed Python 3.11.11 and created an isolated virtual environment.
 
@@ -416,7 +416,7 @@ The files inside `experiments/` contain the standalone prototypes developed whil
 - [ ] Persist detected faces and embeddings in PostgreSQL.
 - [ ] Introduce pgvector for database-level similarity search.
 - [ ] Implement reliable processing status and recovery.
-- [ ] Integrate candidate face groups into the Memora AI application.
+- [ ] Integrate candidate face groups into the MemoSphere AI application.
 - [ ] Build user-facing face review and confirmation functionality.
 - [ ] Evaluate similarity thresholds using representative photographs.
 - [ ] Add production configuration, monitoring and deployment.
@@ -470,4 +470,4 @@ Node.js Worker
 PostgreSQL + pgvector
 ```
 
-This will transform the standalone computer vision prototype into an integrated background-processing component of Memora AI.
+This will transform the standalone computer vision prototype into an integrated background-processing component of MemoSphere AI.

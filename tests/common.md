@@ -1,15 +1,3 @@
-1. i check that currently we are only showing grouped peoples inside People Recognition page, but it should be for all images...like in any image if there is a person that person face should be shown here, so that in future any other photos of same person gets added in gallery, then that can be grouped with this existing person..... our python face service is giving us all peroples bounding box images, so even person is single still show it on ui
-
-basically on this api endpoint (http://localhost:3000/api/v1/faces/groups?minSimilarity) send ungrouped peoples array as well
-
-2. then on UI show this ungrouped peoples as well
-
-3. on UI add new filed in "Review candidate group" popup next to "Who is this person?" keep field as "relationship with you?" that should be saved same as person name "/faces/people/confirm" as new field in payload
-
-4. on UI "Your Memories" page it self add pagination, all search filters use debouncing
-
-5. inside "Your Memories" page of UI, on image popup show this person name and relationship as well just like we show analysis and metadata
-
 ////////////////////////////////////////// Final implementation order //////////////////////////////////////////
 I recommend the following order because later tasks depend on earlier data changes.
 
