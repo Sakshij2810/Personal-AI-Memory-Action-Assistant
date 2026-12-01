@@ -1,3 +1,16 @@
+vi.mock("../services/ai/embedding.service.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../services/ai/embedding.service.js")
+    >();
+
+  return {
+    ...actual,
+    generateTextEmbedding: vi.fn(),
+    generateImageEmbedding: vi.fn(),
+  };
+});
+
 import {
   afterAll,
   afterEach,
@@ -21,11 +34,6 @@ import embeddingQueue from "../queues/embedding.queue.js";
 import { mediaStorageDir } from "../config/media-storage.js";
 import { env } from "../lib/env.js";
 import { assertTestDatabase } from "./setup/test-db.js";
-
-vi.mock("../services/ai/embedding.service.js", () => ({
-  generateTextEmbedding: vi.fn(),
-  generateImageEmbedding: vi.fn(),
-}));
 
 import {
   generateTextEmbedding,
@@ -157,7 +165,13 @@ describe("Memory embedding worker integration tests", () => {
        (user_id, filename, storage_key, mime_type, file_size)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING id`,
-      [userId, "embedding-test.png", storageKey, "image/png", imageBuffer.length],
+      [
+        userId,
+        "embedding-test.png",
+        storageKey,
+        "image/png",
+        imageBuffer.length,
+      ],
     );
 
     const mediaId = media.rows[0].id;
@@ -249,9 +263,7 @@ describe("Memory embedding worker integration tests", () => {
     await enqueueJob(missingMediaId);
     await waitForCompletion(`embedding-${missingMediaId}`);
 
-    const job = await embeddingQueue.getJob(
-      `embedding-${missingMediaId}`,
-    );
+    const job = await embeddingQueue.getJob(`embedding-${missingMediaId}`);
 
     expect(job?.returnvalue).toEqual({
       success: true,

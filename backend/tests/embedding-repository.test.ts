@@ -19,6 +19,8 @@ import {
   saveMemoryEmbedding,
   findMediaNeedingEmbeddings,
   searchMemoriesByVector,
+  searchMemoriesByKeyword,
+  searchMemoriesByMetadata,
 } from "../services/ai/embedding.repository.js";
 
 describe("Memory embedding repository integration tests", () => {
@@ -320,6 +322,145 @@ describe("Memory embedding repository integration tests", () => {
       searchMemoriesByVector({
         userId,
         embedding: Array(768).fill(0),
+        limit: 100,
+      }),
+    ).rejects.toThrow("between 1 and 50");
+  });
+
+  it("returns keyword-matched memories from descriptions and labels", async () => {
+    const results = await searchMemoriesByKeyword({
+      userId,
+      query: "birthday celebration",
+      limit: 10,
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      mediaId,
+      filename: "embedding.jpg",
+      description: "A family celebrating a birthday indoors.",
+    });
+    expect(results[0].rank).toBeGreaterThan(0);
+  });
+
+  it("does not return another user's keyword matches", async () => {
+    const otherUid = `keyword-other-${crypto.randomUUID()}`;
+
+    const otherUser = await pool.query(
+      `INSERT INTO users (firebase_uid, email, display_name)
+       VALUES ($1, $2, $3) RETURNING id`,
+      [otherUid, `${otherUid}@example.com`, "Other User"],
+    );
+
+    const otherUserId = otherUser.rows[0].id;
+
+    try {
+      const otherMedia = await pool.query(
+        `INSERT INTO media_files
+         (user_id, filename, storage_key, mime_type, file_size)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [otherUserId, "private.jpg", `${otherUid}.jpg`, "image/jpeg", 1024],
+      );
+
+      await createAnalysisRecord(
+        otherMedia.rows[0].id,
+        "gemini",
+        "gemini-3.5-flash-lite",
+      );
+
+      await updateAnalysisResult(
+        otherMedia.rows[0].id,
+        {
+          description: "A private birthday celebration.",
+          labels: [{ name: "birthday", confidence: 0.99 }],
+        },
+        "gemini",
+        "gemini-3.5-flash-lite",
+      );
+
+      const results = await searchMemoriesByKeyword({
+        userId,
+        query: "birthday",
+      });
+
+      expect(
+        results.some((item) => item.mediaId === otherMedia.rows[0].id),
+      ).toBe(false);
+    } finally {
+      await pool.query("DELETE FROM users WHERE id = $1", [otherUserId]);
+    }
+  });
+
+  it("rejects empty keyword queries", async () => {
+    await expect(
+      searchMemoriesByKeyword({ userId, query: "   " }),
+    ).rejects.toThrow("cannot be empty");
+  });
+
+  it("rejects invalid keyword search limits", async () => {
+    await expect(
+      searchMemoriesByKeyword({
+        userId,
+        query: "birthday",
+        limit: 100,
+      }),
+    ).rejects.toThrow("between 1 and 50");
+  });
+
+  it("filters memories by MIME type", async () => {
+    const results = await searchMemoriesByMetadata({
+      userId,
+      mimeType: "image/jpeg",
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0].mediaId).toBe(mediaId);
+  });
+
+  it("filters memories by filename", async () => {
+    const results = await searchMemoriesByMetadata({
+      userId,
+      filename: "embedding",
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0].filename).toBe("embedding.jpg");
+  });
+
+  it("filters memories by upload date range", async () => {
+    const results = await searchMemoriesByMetadata({
+      userId,
+      fromDate: new Date(Date.now() - 60_000),
+      toDate: new Date(Date.now() + 60_000),
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0].mediaId).toBe(mediaId);
+  });
+
+  it("does not return another user's media", async () => {
+    const results = await searchMemoriesByMetadata({
+      userId,
+      limit: 50,
+    });
+
+    expect(results.every((item) => item.mediaId === mediaId)).toBe(true);
+  });
+
+  it("rejects invalid date ranges", async () => {
+    await expect(
+      searchMemoriesByMetadata({
+        userId,
+        fromDate: new Date("2026-12-03"),
+        toDate: new Date("2026-12-01"),
+      }),
+    ).rejects.toThrow("fromDate cannot be later than toDate");
+  });
+
+  it("rejects invalid structured search limits", async () => {
+    await expect(
+      searchMemoriesByMetadata({
+        userId,
         limit: 100,
       }),
     ).rejects.toThrow("between 1 and 50");

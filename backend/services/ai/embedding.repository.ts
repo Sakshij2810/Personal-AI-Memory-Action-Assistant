@@ -203,3 +203,193 @@ export async function searchMemoriesByVector(input: {
     similarity: Number(row.similarity),
   }));
 }
+
+export interface KeywordSearchResult {
+  mediaId: string;
+  filename: string;
+  mimeType: string;
+  uploadedAt: Date;
+  description: string | null;
+  labels: unknown;
+  rank: number;
+}
+
+export async function searchMemoriesByKeyword(input: {
+  userId: string;
+  query: string;
+  limit?: number;
+}): Promise<KeywordSearchResult[]> {
+  const { userId, query, limit = 10 } = input;
+
+  if (!userId) {
+    throw new Error("userId is required for memory search.");
+  }
+
+  const normalizedQuery = query.trim();
+
+  if (!normalizedQuery) {
+    throw new Error("Keyword search query cannot be empty.");
+  }
+
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+    throw new Error("Search limit must be between 1 and 50.");
+  }
+
+  const result = await pool.query<{
+    media_id: string;
+    filename: string;
+    mime_type: string;
+    uploaded_at: Date;
+    description: string | null;
+    labels: unknown;
+    rank: number;
+  }>(
+    `
+    WITH search_query AS (
+      SELECT websearch_to_tsquery('english', $2) AS query
+    )
+    SELECT
+      media.id AS media_id,
+      media.filename,
+      media.mime_type,
+      media.uploaded_at,
+      analysis.description,
+      analysis.labels,
+      ts_rank_cd(
+        setweight(
+          to_tsvector('english', COALESCE(analysis.description, '')),
+          'A'
+        ) ||
+        setweight(
+          to_tsvector('english', COALESCE(analysis.labels::text, '')),
+          'B'
+        ),
+        search_query.query
+      ) AS rank
+    FROM media_files media
+    INNER JOIN media_analysis analysis
+      ON analysis.media_file_id = media.id
+    CROSS JOIN search_query
+    WHERE media.user_id = $1
+      AND analysis.status = 'completed'
+      AND search_query.query <> ''::tsquery
+      AND (
+        setweight(
+          to_tsvector('english', COALESCE(analysis.description, '')),
+          'A'
+        ) ||
+        setweight(
+          to_tsvector('english', COALESCE(analysis.labels::text, '')),
+          'B'
+        )
+      ) @@ search_query.query
+    ORDER BY rank DESC, media.uploaded_at DESC
+    LIMIT $3
+    `,
+    [userId, normalizedQuery, limit],
+  );
+
+  return result.rows.map((row) => ({
+    mediaId: row.media_id,
+    filename: row.filename,
+    mimeType: row.mime_type,
+    uploadedAt: row.uploaded_at,
+    description: row.description,
+    labels: row.labels,
+    rank: Number(row.rank),
+  }));
+}
+
+export interface StructuredMemoryFilters {
+  userId: string;
+  fromDate?: Date;
+  toDate?: Date;
+  mimeType?: string;
+  filename?: string;
+  limit?: number;
+}
+
+export interface StructuredSearchResult {
+  mediaId: string;
+  filename: string;
+  mimeType: string;
+  uploadedAt: Date;
+  description: string | null;
+  labels: unknown;
+}
+
+export async function searchMemoriesByMetadata(
+  filters: StructuredMemoryFilters,
+): Promise<StructuredSearchResult[]> {
+  const { userId, fromDate, toDate, mimeType, filename, limit = 10 } = filters;
+
+  if (!userId) {
+    throw new Error("userId is required for memory search.");
+  }
+
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+    throw new Error("Search limit must be between 1 and 50.");
+  }
+
+  if (fromDate && Number.isNaN(fromDate.getTime())) {
+    throw new Error("Invalid fromDate.");
+  }
+
+  if (toDate && Number.isNaN(toDate.getTime())) {
+    throw new Error("Invalid toDate.");
+  }
+
+  if (fromDate && toDate && fromDate > toDate) {
+    throw new Error("fromDate cannot be later than toDate.");
+  }
+
+  const result = await pool.query<{
+    media_id: string;
+    filename: string;
+    mime_type: string;
+    uploaded_at: Date;
+    description: string | null;
+    labels: unknown;
+  }>(
+    `
+    SELECT
+      media.id AS media_id,
+      media.filename,
+      media.mime_type,
+      media.uploaded_at,
+      analysis.description,
+      analysis.labels
+    FROM media_files media
+    LEFT JOIN media_analysis analysis
+      ON analysis.media_file_id = media.id
+      AND analysis.status = 'completed'
+    WHERE media.user_id = $1
+      AND ($2::timestamptz IS NULL OR media.uploaded_at >= $2)
+      AND ($3::timestamptz IS NULL OR media.uploaded_at <= $3)
+      AND ($4::text IS NULL OR media.mime_type = $4)
+      AND (
+        $5::text IS NULL
+        OR media.filename ILIKE '%' || $5 || '%'
+      )
+    ORDER BY media.uploaded_at DESC
+    LIMIT $6
+    `,
+    [
+      userId,
+      fromDate ?? null,
+      toDate ?? null,
+      mimeType?.trim() || null,
+      filename?.trim() || null,
+      limit,
+    ],
+  );
+
+  return result.rows.map((row) => ({
+    mediaId: row.media_id,
+    filename: row.filename,
+    mimeType: row.mime_type,
+    uploadedAt: row.uploaded_at,
+    description: row.description,
+    labels: row.labels,
+  }));
+}

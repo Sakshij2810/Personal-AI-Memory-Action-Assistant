@@ -486,10 +486,10 @@ PostgreSQL, pgvector, PostgreSQL full-text search, an embedding model, Gemini or
 - [ ] Select and evaluate suitable text and image-text embedding models.
 - [x] Implement the embedding generation pipeline.
 - [x] Implement pgvector storage and indexing.
-- [ ] Implement structured SQL retrieval.
-- [ ] Implement keyword retrieval.
+- [x] Implement structured SQL retrieval.
+- [x] Implement keyword retrieval.
 - [x] Implement semantic vector retrieval.
-- [ ] Implement hybrid retrieval and result merging.
+- [x] Implement hybrid retrieval and result merging.
 - [ ] Evaluate reranking strategies.
 - [ ] Integrate LangChain for appropriate model and retrieval components.
 - [ ] Implement structured query-intent extraction.
@@ -499,9 +499,9 @@ PostgreSQL, pgvector, PostgreSQL full-text search, an embedding model, Gemini or
 - [ ] Add evidence references and uncertainty handling.
 - [ ] Build the conversational chat interface.
 - [ ] Implement conversation persistence and follow-up context.
-- [ ] Test semantic searches with realistic and varied user queries.
+- [x] Test semantic searches with realistic and varied user queries.
 - [x] Test cross-user data isolation.
-- [ ] Create a small retrieval evaluation dataset.
+- [x] Create a small retrieval evaluation dataset.
 
 ## 8. Skills to Gain
 

@@ -6,11 +6,21 @@ vi.mock("../services/ai/embedding.service.js", () => ({
 
 vi.mock("../services/ai/embedding.repository.js", () => ({
   searchMemoriesByVector: vi.fn(),
+  searchMemoriesByKeyword: vi.fn(),
+  searchMemoriesByMetadata: vi.fn(),
 }));
 
 import { generateQueryEmbedding } from "../services/ai/embedding.service.js";
-import { searchMemoriesByVector } from "../services/ai/embedding.repository.js";
-import { semanticMemorySearch } from "../services/ai/memory-search.service.js";
+import {
+  searchMemoriesByKeyword,
+  searchMemoriesByMetadata,
+  searchMemoriesByVector,
+} from "../services/ai/embedding.repository.js";
+import {
+  hybridMemorySearch,
+  reciprocalRankFusion,
+  semanticMemorySearch,
+} from "../services/ai/memory-search.service.js";
 
 const mockEmbedding = {
   values: Array(768).fill(0.1),
@@ -93,5 +103,97 @@ describe("Semantic memory search service", () => {
         query: "birthday",
       }),
     ).rejects.toThrow("Embedding provider unavailable");
+  });
+
+  it("merges duplicate media using reciprocal rank fusion", () => {
+    const date = new Date("2026-12-01T10:00:00Z");
+
+    const semantic = [
+      {
+        embeddingId: "e1",
+        mediaId: "m1",
+        filename: "birthday.jpg",
+        mimeType: "image/jpeg",
+        uploadedAt: date,
+        content: "Birthday celebration",
+        embeddingType: "text" as const,
+        sourceMetadata: {},
+        similarity: 0.9,
+      },
+    ];
+
+    const keyword = [
+      {
+        mediaId: "m1",
+        filename: "birthday.jpg",
+        mimeType: "image/jpeg",
+        uploadedAt: date,
+        description: "Birthday celebration",
+        labels: [],
+        rank: 0.8,
+      },
+    ];
+
+    const structured = [
+      {
+        mediaId: "m2",
+        filename: "family.jpg",
+        mimeType: "image/jpeg",
+        uploadedAt: date,
+        description: "Family gathering",
+        labels: [],
+      },
+    ];
+
+    const results = reciprocalRankFusion(semantic, keyword, structured);
+
+    expect(results).toHaveLength(2);
+    expect(results[0].mediaId).toBe("m1");
+    expect(results[0].sources).toEqual(["semantic", "keyword"]);
+    expect(results[0].score).toBeCloseTo(2 / 61);
+    expect(results[1].mediaId).toBe("m2");
+  });
+
+  it("runs all retrieval strategies and merges their results", async () => {
+    const date = new Date("2026-12-01T10:00:00Z");
+
+    vi.mocked(generateQueryEmbedding).mockResolvedValue(mockEmbedding);
+
+    vi.mocked(searchMemoriesByVector).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByKeyword).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByMetadata).mockResolvedValue([
+      {
+        mediaId: "m1",
+        filename: "birthday.jpg",
+        mimeType: "image/jpeg",
+        uploadedAt: date,
+        description: "Birthday celebration",
+        labels: [],
+      },
+    ]);
+
+    const results = await hybridMemorySearch({
+      userId: "user-123",
+      query: "birthday",
+      limit: 5,
+    });
+
+    expect(generateQueryEmbedding).toHaveBeenCalledWith("birthday");
+    expect(searchMemoriesByKeyword).toHaveBeenCalled();
+    expect(searchMemoriesByMetadata).toHaveBeenCalled();
+    expect(searchMemoriesByVector).toHaveBeenCalled();
+
+    expect(results).toHaveLength(1);
+    expect(results[0].mediaId).toBe("m1");
+    expect(results[0].sources).toContain("structured");
+  });
+
+  it("rejects empty hybrid search queries", async () => {
+    await expect(
+      hybridMemorySearch({
+        userId: "user-123",
+        query: "   ",
+      }),
+    ).rejects.toThrow("Search query cannot be empty.");
   });
 });
