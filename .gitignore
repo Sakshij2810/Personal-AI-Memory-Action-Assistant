@@ -76,6 +76,7 @@ face-service/aligned_faces/
 # ==========================================
 **/UploadMediaLocalStorage/
 **/UploadMediaThumbnails/
+**/UploadFaceCrops/
 
 
 # ==========================================
