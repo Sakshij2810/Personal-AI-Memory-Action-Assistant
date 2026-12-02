@@ -1,11 +1,11 @@
 import express from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../services/ai/memory-search.service.js", () => ({
-  hybridMemorySearch: vi.fn(),
+vi.mock("../services/ai/memory-retrieval.graph.js", () => ({
+  retrieveMemoriesWithGraph: vi.fn(),
 }));
 
-import { hybridMemorySearch } from "../services/ai/memory-search.service.js";
+import { retrieveMemoriesWithGraph } from "../services/ai/memory-retrieval.graph.js";
 import { searchMemories } from "../controllers/memory.controller.js";
 
 const app = express();
@@ -34,7 +34,7 @@ afterEach(() => {
 
 describe("Memory search controller", () => {
   it("searches using the authenticated user's ID", async () => {
-    vi.mocked(hybridMemorySearch).mockResolvedValue([]);
+    vi.mocked(retrieveMemoriesWithGraph).mockResolvedValue([]);
 
     server = app.listen(0);
 
@@ -45,7 +45,7 @@ describe("Memory search controller", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(hybridMemorySearch).toHaveBeenCalledWith({
+    expect(retrieveMemoriesWithGraph).toHaveBeenCalledWith({
       userId: "user-123",
       query: "birthday photos",
       limit: 5,
@@ -68,7 +68,7 @@ describe("Memory search controller", () => {
     const response = await request({ query: "   " });
 
     expect(response.status).toBe(400);
-    expect(hybridMemorySearch).not.toHaveBeenCalled();
+    expect(retrieveMemoriesWithGraph).not.toHaveBeenCalled();
   });
 
   it("rejects queries longer than 2000 characters", async () => {
@@ -76,7 +76,7 @@ describe("Memory search controller", () => {
     const response = await request({ query: "a".repeat(2001) });
 
     expect(response.status).toBe(400);
-    expect(hybridMemorySearch).not.toHaveBeenCalled();
+    expect(retrieveMemoriesWithGraph).not.toHaveBeenCalled();
   });
 
   it("rejects invalid limits", async () => {
@@ -84,7 +84,7 @@ describe("Memory search controller", () => {
     const response = await request({ query: "birthday", limit: 100 });
 
     expect(response.status).toBe(400);
-    expect(hybridMemorySearch).not.toHaveBeenCalled();
+    expect(retrieveMemoriesWithGraph).not.toHaveBeenCalled();
   });
 
   it("rejects invalid similarity thresholds", async () => {
@@ -95,7 +95,7 @@ describe("Memory search controller", () => {
     });
 
     expect(response.status).toBe(400);
-    expect(hybridMemorySearch).not.toHaveBeenCalled();
+    expect(retrieveMemoriesWithGraph).not.toHaveBeenCalled();
   });
 
   it("rejects invalid structured filters", async () => {
@@ -106,11 +106,11 @@ describe("Memory search controller", () => {
     });
 
     expect(response.status).toBe(400);
-    expect(hybridMemorySearch).not.toHaveBeenCalled();
+    expect(retrieveMemoriesWithGraph).not.toHaveBeenCalled();
   });
 
   it("returns 500 when hybrid search fails", async () => {
-    vi.mocked(hybridMemorySearch).mockRejectedValue(
+    vi.mocked(retrieveMemoriesWithGraph).mockRejectedValue(
       new Error("Embedding provider unavailable"),
     );
 

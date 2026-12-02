@@ -11,4 +11,7 @@ export const server_base_endpoints = {
     delete_img: (id: string) => `/api/v1/media/${id}`,
     get_analysis: (id: string) => `/api/v1/media/${id}/analysis`,
   },
+  memories: {
+    ask: "/api/v1/memories/ask",
+  },
 };

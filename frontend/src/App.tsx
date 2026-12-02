@@ -18,6 +18,7 @@ import PageLayout from "./Layouts/PageLayout";
 import PeopleRecognition from "./views/PeopleRecognition/PeopleRecognition";
 import PersonGallery from "./views/People/PersonGallery";
 import PeopleDirectory from "./views/People/PeopleDirectory";
+import MemoryChat from "./views/MemoryChat/MemoryChat";
 
 // ---------------------------- PersonGallery Route ----------------------------
 function PersonGalleryRoute() {
@@ -128,6 +129,12 @@ function App() {
 
           {/* ------------------- Person Gallery Route ------------------- */}
           <Route path="/people/:personId" element={<PersonGalleryRoute />} />
+
+          {/* ------------------- Memory Chat ------------------- */}
+          <Route
+            path={REACT_APP_NAV_ROUTES.memory_search}
+            element={<MemoryChat />}
+          />
         </Route>
       </Routes>
     </>

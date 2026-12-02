@@ -17,6 +17,9 @@
   "description": "",
   "dependencies": {
     "@google/genai": "^2.32.0",
+    "@langchain/core": "^1.5.1",
+    "@langchain/google-genai": "^2.3.8",
+    "@langchain/langgraph": "^1.7.6",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/morgan": "^1.9.10",

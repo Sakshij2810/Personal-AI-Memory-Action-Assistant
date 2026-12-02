@@ -97,6 +97,16 @@ export function reciprocalRankFusion(
         ranks: {},
       };
 
+      if (item.description) {
+        result.description = item.description;
+      } else if (!result.description && item.content) {
+        result.description = item.content;
+      }
+
+      if (item.labels !== undefined && item.labels !== null) {
+        result.labels = item.labels;
+      }
+
       result.score += 1 / (k + rank);
       result.sources.push(source);
       result.ranks[source] = rank;

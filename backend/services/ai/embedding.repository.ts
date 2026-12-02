@@ -119,6 +119,8 @@ export interface SemanticSearchResult {
   mimeType: string;
   uploadedAt: Date;
   content: string | null;
+  description?: string | null;
+  labels?: unknown;
   embeddingType: EmbeddingType;
   sourceMetadata: Record<string, unknown>;
   similarity: number;
@@ -161,6 +163,8 @@ export async function searchMemoriesByVector(input: {
     mime_type: string;
     uploaded_at: Date;
     content: string | null;
+    description: string | null;
+    labels: unknown;
     embedding_type: EmbeddingType;
     source_metadata: Record<string, unknown>;
     similarity: number;
@@ -173,6 +177,8 @@ export async function searchMemoriesByVector(input: {
       media.mime_type,
       media.uploaded_at,
       memory.content,
+      analysis.description,
+      analysis.labels,
       memory.embedding_type,
       memory.source_metadata,
       1 - (memory.embedding <=> $2::vector) AS similarity
@@ -180,6 +186,9 @@ export async function searchMemoriesByVector(input: {
     INNER JOIN media_files media
       ON media.id = memory.media_file_id
      AND media.user_id = memory.user_id
+    LEFT JOIN media_analysis analysis
+      ON analysis.media_file_id = media.id
+     AND analysis.status = 'completed'
     WHERE memory.user_id = $1
       AND memory.status = 'completed'
       AND memory.embedding IS NOT NULL
@@ -198,6 +207,8 @@ export async function searchMemoriesByVector(input: {
     mimeType: row.mime_type,
     uploadedAt: row.uploaded_at,
     content: row.content,
+    description: row.description,
+    labels: row.labels,
     embeddingType: row.embedding_type,
     sourceMetadata: row.source_metadata,
     similarity: Number(row.similarity),

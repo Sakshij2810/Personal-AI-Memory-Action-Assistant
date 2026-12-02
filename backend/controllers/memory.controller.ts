@@ -1,101 +1,143 @@
 import type { Request, Response } from "express";
-import { hybridMemorySearch } from "../services/ai/memory-search.service.js";
+import { retrieveMemoriesWithGraph } from "../services/ai/memory-retrieval.graph.js";
+import { answerMemoryQuestion } from "../services/ai/memory-answer.service.js";
+
+function validateInput(body: any) {
+  const {
+    query,
+    limit,
+    minSimilarity,
+    fromDate,
+    toDate,
+    mimeType,
+    filename,
+  } = body ?? {};
+
+  if (typeof query !== "string" || !query.trim()) {
+    return { error: "A non-empty query is required." };
+  }
+
+  if (query.length > 2000) {
+    return { error: "Query cannot exceed 2000 characters." };
+  }
+
+  if (
+    limit !== undefined &&
+    (!Number.isInteger(limit) || limit < 1 || limit > 50)
+  ) {
+    return { error: "Limit must be an integer between 1 and 50." };
+  }
+
+  if (
+    minSimilarity !== undefined &&
+    (typeof minSimilarity !== "number" ||
+      !Number.isFinite(minSimilarity) ||
+      minSimilarity < -1 ||
+      minSimilarity > 1)
+  ) {
+    return { error: "minSimilarity must be between -1 and 1." };
+  }
+
+  for (const [field, value] of Object.entries({
+    fromDate,
+    toDate,
+    mimeType,
+    filename,
+  })) {
+    if (value !== undefined && (typeof value !== "string" || !value.trim())) {
+      return { error: `${field} must be a non-empty string.` };
+    }
+  }
+
+  if (
+    (fromDate && Number.isNaN(Date.parse(fromDate))) ||
+    (toDate && Number.isNaN(Date.parse(toDate)))
+  ) {
+    return { error: "Date filters must be valid dates." };
+  }
+
+  return {
+    input: {
+      query: query.trim(),
+      limit,
+      minSimilarity,
+      fromDate: fromDate ? new Date(fromDate) : undefined,
+      toDate: toDate ? new Date(toDate) : undefined,
+      mimeType,
+      filename,
+    },
+  };
+}
 
 export const searchMemories = async (req: Request, res: Response) => {
   try {
     const userId = req.user?.id;
 
     if (!userId) {
-      return res.status(401).json({
-        success: false,
-        message: "Unauthorized",
-      });
+      return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
-    const {
-      query,
-      limit,
-      minSimilarity,
-      fromDate,
-      toDate,
-      mimeType,
-      filename,
-    } = req.body ?? {};
+    const validation = validateInput(req.body);
 
-    if (typeof query !== "string" || !query.trim()) {
+    if (validation.error) {
       return res.status(400).json({
         success: false,
-        message: "A non-empty search query is required.",
+        message: validation.error,
       });
     }
 
-    if (query.length > 2000) {
-      return res.status(400).json({
-        success: false,
-        message: "Search query cannot exceed 2000 characters.",
-      });
-    }
-
-    if (
-      limit !== undefined &&
-      (!Number.isInteger(limit) || limit < 1 || limit > 50)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Limit must be an integer between 1 and 50.",
-      });
-    }
-
-    if (
-      minSimilarity !== undefined &&
-      (typeof minSimilarity !== "number" ||
-        !Number.isFinite(minSimilarity) ||
-        minSimilarity < -1 ||
-        minSimilarity > 1)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "minSimilarity must be between -1 and 1.",
-      });
-    }
-
-    for (const [field, value] of Object.entries({
-      fromDate,
-      toDate,
-      mimeType,
-      filename,
-    })) {
-      if (value !== undefined && (typeof value !== "string" || !value.trim())) {
-        return res.status(400).json({
-          success: false,
-          message: `${field} must be a non-empty string.`,
-        });
-      }
-    }
-
-    const results = await hybridMemorySearch({
+    const results = await retrieveMemoriesWithGraph({
       userId,
-      query: query.trim(),
-      limit,
-      minSimilarity,
-      fromDate,
-      toDate,
-      mimeType,
-      filename,
+      ...validation.input!,
     });
 
     return res.status(200).json({
       success: true,
-      query: query.trim(),
+      query: validation.input!.query,
       count: results.length,
       results,
     });
   } catch (error) {
     console.error("Memory search error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Failed to search memories.",
+    });
+  }
+};
+
+export const answerMemory = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    const validation = validateInput(req.body);
+
+    if (validation.error) {
+      return res.status(400).json({
+        success: false,
+        message: validation.error,
+      });
+    }
+
+    const result = await answerMemoryQuestion({
+      userId,
+      ...validation.input!,
+    });
+
+    return res.status(200).json({
+      success: true,
+      query: validation.input!.query,
+      ...result,
+    });
+  } catch (error) {
+    console.error("Memory answer error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to answer memory question.",
     });
   }
 };

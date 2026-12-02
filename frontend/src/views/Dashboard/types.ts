@@ -2,7 +2,7 @@ import {
   FiUsers,
   FiUserCheck,
   FiCalendar,
-  FiSearch,
+  FiMessageCircle,
   FiFileText,
   FiImage,
   FiGitBranch,
@@ -32,10 +32,10 @@ export const NAV_ITEMS = [
     comingSoon: true,
   },
   {
-    icon: FiSearch,
-    label: "Memory Search",
+    icon: FiMessageCircle,
+    label: "Memory Chat",
     path: REACT_APP_NAV_ROUTES.memory_search,
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     icon: FiFileText,
