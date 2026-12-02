@@ -1,19 +1,10 @@
 // services/ai/embedding.service.ts
 
 import { createHash } from "node:crypto";
-import { GoogleGenAI } from "@google/genai";
-import { env } from "../../../../lib/env.js";
+import { gemini } from "../../providers/gemini.client.js";
 
 const MODEL = "gemini-embedding-2";
 const DIMENSIONS = 768;
-
-const gemini = new GoogleGenAI({
-  apiKey: env.GEMINI_API_KEY,
-  httpOptions: {
-    timeout: 60_000,
-    retryOptions: { attempts: 1 },
-  },
-});
 
 export interface GeneratedEmbedding {
   values: number[];

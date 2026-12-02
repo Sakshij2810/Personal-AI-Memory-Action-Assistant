@@ -1,9 +1,9 @@
 // backend/services/ai/providers/gemini.provider.ts
 
-import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-
+import { gemini } from "../../providers/gemini.client.js";
 import { env } from "../../../../lib/env.js";
+
 import type {
   ImageAnalysisInput,
   ImageAnalysisProvider,
@@ -19,17 +19,6 @@ const imageAnalysisResultSchema = z.object({
       confidence: z.number().min(0).max(1).optional(),
     }),
   ),
-});
-
-// Initialize Gemini SDK once.
-const gemini = new GoogleGenAI({
-  apiKey: env.GEMINI_API_KEY,
-  httpOptions: {
-    timeout: 60_000, // 60 seconds per attempt
-    retryOptions: {
-      attempts: 1, // Only one attempt; no automatic retries
-    },
-  },
 });
 
 async function analyzeImage(

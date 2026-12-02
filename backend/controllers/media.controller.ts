@@ -4,12 +4,13 @@ import { type Request, type Response } from "express";
 import fs from "node:fs/promises";
 import pool from "../config/db.js";
 import path from "node:path";
-import { saveImageMetadata } from "../helpers/media.helper.js";
+import { saveImageMetadata, saveDocumentMetadata } from "../helpers/media.helper.js";
 import { enqueueMediaProcessingJobs } from "../helpers/thumbnail.helper.js";
 import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
 import { getAnalysisByMediaId } from "../services/ai/image-analysis/analysis.repository.js";
 import { enqueueImageAnalysisJobs } from "../helpers/analysis.helper.js";
 import { enqueueFaceProcessingJobs } from "../helpers/face.helper.js";
+import { enqueueDocumentProcessingJobs } from "../helpers/document-processing.helper.js";
 import { deleteFaceCropsForMedia } from "../services/faces/face-crop.service.js";
 
 // -------------------------------------------------------------------------- Controllers --------------------------------------------------------------------------
@@ -771,3 +772,57 @@ For example, permission denied.
 
 Your condition evaluates to true, so the error is logged and your controller returns fileDeleted: false.
  */
+
+// --------------------------------------------------------------------------
+// Document Upload
+// --------------------------------------------------------------------------
+
+export const uploadMultipleDocuments = async (
+  req: Request,
+  res: Response,
+) => {
+  const files = Array.isArray(req.files) ? req.files : [];
+
+  if (files.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Please select at least one document to upload.",
+    });
+  }
+
+  try {
+    const documents = await saveDocumentMetadata(req.user!.id, files);
+
+    const queueResult = await Promise.allSettled([
+      enqueueDocumentProcessingJobs(documents),
+    ]);
+
+    const processingQueued = queueResult[0].status === "fulfilled";
+
+    if (queueResult[0].status === "rejected") {
+      console.error(
+        "Failed to enqueue document processing jobs:",
+        queueResult[0].reason,
+      );
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: "Documents uploaded successfully.",
+      count: documents.length,
+      processingQueued,
+      documents,
+    });
+  } catch (error: unknown) {
+    await Promise.all(
+      files.map((file) => fs.unlink(file.path).catch(() => undefined)),
+    );
+
+    console.error("Document upload error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to save document metadata.",
+    });
+  }
+};

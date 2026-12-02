@@ -1,0 +1,2 @@
+# Document processing dependencies
+PyMuPDF==2.2

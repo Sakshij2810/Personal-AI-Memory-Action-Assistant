@@ -27,6 +27,7 @@ import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
 
 import { env } from "../lib/env.js";
 import { faceQueue } from "../queues/face.queue.js";
+import documentProcessingQueue from "../queues/document-processing.queue.js";
 
 describe("Media upload integration tests", () => {
   let userId: string;
@@ -52,7 +53,8 @@ describe("Media upload integration tests", () => {
     queue:
       | typeof mediaProcessingQueue
       | typeof imageAnalysisQueue
-      | typeof faceQueue,
+      | typeof faceQueue
+      | typeof documentProcessingQueue,
     jobId: string,
   ) => {
     const job = await queue.getJob(jobId);
@@ -101,6 +103,7 @@ describe("Media upload integration tests", () => {
     await mediaProcessingQueue.waitUntilReady();
     await imageAnalysisQueue.waitUntilReady();
     await faceQueue.waitUntilReady();
+    await documentProcessingQueue.waitUntilReady();
 
     await fs.mkdir(mediaStorageDir, { recursive: true });
     await fs.mkdir(mediaThumbnailDir, { recursive: true });
@@ -168,6 +171,9 @@ describe("Media upload integration tests", () => {
       // Remove independent face-processing job.
       await removeJobIfNotActive(faceQueue, `face-${media.id}`);
 
+      // Remove document-processing job.
+      await removeJobIfNotActive(documentProcessingQueue, `document-${media.id}`);
+
       // Remove original image.
       if (media.storage_key) {
         await fs.rm(path.join(mediaStorageDir, media.storage_key), {
@@ -192,6 +198,7 @@ describe("Media upload integration tests", () => {
     await mediaProcessingQueue.close();
     await imageAnalysisQueue.close();
     await faceQueue.close();
+    await documentProcessingQueue.close();
 
     await bullmqRedis.quit();
     await redis.quit();
@@ -626,4 +633,176 @@ describe("Media upload integration tests", () => {
 
     expect(analysisJob).toBeUndefined();
   });
+
+  // ==================================================
+  // DOCUMENT UPLOAD INTEGRATION TESTS
+  // ==================================================
+
+  it("uploads PDF and image documents and persists their metadata without queuing image jobs", async () => {
+    const pdfBuffer = Buffer.from(
+      "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF",
+    );
+    const pngBuffer = await createPng();
+
+    const response = await request(app)
+      .post("/api/v1/media/upload/documents")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("documents", pdfBuffer, {
+        filename: "receipt.pdf",
+        contentType: "application/pdf",
+      })
+      .attach("documents", pngBuffer, {
+        filename: "document-screenshot.png",
+        contentType: "image/png",
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.success).toBe(true);
+    expect(response.body.count).toBe(2);
+    expect(response.body.documents).toHaveLength(2);
+
+    for (const document of response.body.documents) {
+      expect(document.id).toBeDefined();
+      expect(document.storage_key).toBeDefined();
+
+      await expect(
+        fs.access(path.join(mediaStorageDir, document.storage_key)),
+      ).resolves.toBeUndefined();
+
+      const dbResult = await pool.query(
+        `
+        SELECT id, user_id, mime_type, processing_status,
+               document_processing_status
+        FROM media_files
+        WHERE id = $1 AND user_id = $2
+        `,
+        [document.id, userId],
+      );
+
+      expect(dbResult.rowCount).toBe(1);
+      expect(dbResult.rows[0].processing_status).toBe("uploaded");
+      expect(dbResult.rows[0].document_processing_status).toBe("pending");
+
+      // Each document must enter the dedicated document-processing queue.
+      const documentJob = await documentProcessingQueue.getJob(
+        `document-${document.id}`,
+      );
+
+      expect(documentJob).toBeDefined();
+      expect(documentJob?.data).toMatchObject({
+        mediaId: document.id,
+        userId,
+      });
+
+      // Documents must not enter image-processing pipelines.
+      expect(await mediaProcessingQueue.getJob(document.id)).toBeUndefined();
+      expect(
+        await imageAnalysisQueue.getJob(`analysis-${document.id}`),
+      ).toBeUndefined();
+      expect(
+        await faceQueue.getJob(`face-${document.id}`),
+      ).toBeUndefined();
+    }
+
+    expect(
+      response.body.documents.map((document: { mime_type: string }) => document.mime_type),
+    ).toEqual(["application/pdf", "image/png"]);
+  });
+
+  it("rejects document uploads without authentication", async () => {
+    const pdfBuffer = Buffer.from("%PDF-1.4\n%%EOF");
+
+    const response = await request(app)
+      .post("/api/v1/media/upload/documents")
+      .attach("documents", pdfBuffer, {
+        filename: "unauthorized.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(response.status).toBe(401);
+
+    const dbResult = await pool.query(
+      "SELECT id FROM media_files WHERE user_id = $1",
+      [userId],
+    );
+
+    expect(dbResult.rowCount).toBe(0);
+  });
+
+  it("rejects unsupported document MIME types", async () => {
+    const response = await request(app)
+      .post("/api/v1/media/upload/documents")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("documents", Buffer.from("plain text"), {
+        filename: "notes.txt",
+        contentType: "text/plain",
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(
+      "Only PDF, JPEG, PNG and WEBP documents are allowed.",
+    );
+
+    const dbResult = await pool.query(
+      "SELECT id FROM media_files WHERE user_id = $1",
+      [userId],
+    );
+
+    expect(dbResult.rowCount).toBe(0);
+  });
+
+  it("rejects documents larger than 20 MB", async () => {
+    const largeBuffer = Buffer.alloc(20 * 1024 * 1024 + 1);
+
+    const response = await request(app)
+      .post("/api/v1/media/upload/documents")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("documents", largeBuffer, {
+        filename: "large-document.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(response.status).toBe(413);
+
+    const dbResult = await pool.query(
+      "SELECT id FROM media_files WHERE user_id = $1",
+      [userId],
+    );
+
+    expect(dbResult.rowCount).toBe(0);
+  });
+
+  it("rejects more than 10 documents in one request", async () => {
+    const pdfBuffer = Buffer.from("%PDF-1.4\n%%EOF");
+
+    let uploadRequest = request(app)
+      .post("/api/v1/media/upload/documents")
+      .set("Cookie", `session=${sessionId}`);
+
+    for (let index = 0; index < 11; index++) {
+      uploadRequest = uploadRequest.attach(
+        "documents",
+        pdfBuffer,
+        {
+          filename: `document-${index}.pdf`,
+          contentType: "application/pdf",
+        },
+      );
+    }
+
+    const response = await uploadRequest;
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(
+      "You can upload a maximum of 10 documents per request.",
+    );
+
+    const dbResult = await pool.query(
+      "SELECT id FROM media_files WHERE user_id = $1",
+      [userId],
+    );
+
+    expect(dbResult.rowCount).toBe(0);
+  });
+
 });

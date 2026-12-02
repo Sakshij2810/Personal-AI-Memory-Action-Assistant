@@ -36,6 +36,9 @@ const envSchema = z.object({
 
   // Python face service
   FACE_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
+
+  // Python document processing
+  DOCUMENT_PYTHON_PATH: z.string().default(".venv/bin/python"),
 });
 
 export const env = envSchema.parse(process.env);

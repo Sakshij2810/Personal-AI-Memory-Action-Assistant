@@ -605,14 +605,14 @@ Python, FastAPI, PaddleOCR or another evaluated OCR solution, PDF extraction lib
 
 ## 4. Implementation Checkpoints
 
-- [ ] Define supported document formats and upload limits.
-- [ ] Extend media validation and ingestion.
-- [ ] Create document-processing jobs and workers.
-- [ ] Implement PDF text extraction.
-- [ ] Implement OCR for screenshots and scanned documents.
-- [ ] Evaluate handwritten text extraction.
+- [x] Define supported document formats and upload limits.
+- [x] Extend media validation and ingestion.
+- [x] Create document-processing jobs and workers.
+- [x] Implement PDF text extraction.
+- [x] Implement OCR for screenshots and scanned documents.
+- [x] Evaluate handwritten text extraction.
 - [ ] Extract useful structured fields.
-- [ ] Store document text with page-level source references.
+- [x] Store document text with page-level source references.
 - [ ] Implement document chunking.
 - [ ] Generate embeddings for document chunks.
 - [ ] Integrate document chunks into hybrid retrieval.

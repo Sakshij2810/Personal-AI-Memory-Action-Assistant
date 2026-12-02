@@ -24,6 +24,7 @@ async function startServer() {
     import("./workers/analysis.worker.js"),
     import("./workers/face.worker.js"),
     import("./workers/embedding.worker.js"),
+    import("./workers/document.worker.js"),
   ]);
 
   console.log("All background workers initialized.");
