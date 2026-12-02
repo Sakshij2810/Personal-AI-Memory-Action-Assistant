@@ -35,3 +35,35 @@ export const uploadImages = async (
 
   return data;
 };
+
+
+import type {
+  DocumentsResponse,
+  DocumentDetailsResponse,
+} from "../views/DocumentIntelligence/types";
+
+export const fetchDocuments = async (): Promise<DocumentsResponse> => {
+  const { data } = await api.get<DocumentsResponse>(
+    server_base_endpoints.media.get_documents,
+  );
+  return data;
+};
+
+export const fetchDocumentDetails = async (
+  documentId: string,
+): Promise<DocumentDetailsResponse> => {
+  const { data } = await api.get<DocumentDetailsResponse>(
+    server_base_endpoints.media.get_document(documentId),
+  );
+  return data;
+};
+
+export const uploadDocuments = async (
+  formData: FormData,
+): Promise<{ success: boolean; count: number; processingQueued: boolean }> => {
+  const { data } = await api.post(
+    server_base_endpoints.media.upload_documents,
+    formData,
+  );
+  return data;
+};

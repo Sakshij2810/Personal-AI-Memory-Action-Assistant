@@ -41,7 +41,7 @@ export const NAV_ITEMS = [
     icon: FiFileText,
     label: "Document Intelligence",
     path: REACT_APP_NAV_ROUTES.document_intelligence,
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     icon: FiImage,

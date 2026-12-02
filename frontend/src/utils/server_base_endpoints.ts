@@ -10,6 +10,9 @@ export const server_base_endpoints = {
     get_all_images: "/api/v1/media",
     delete_img: (id: string) => `/api/v1/media/${id}`,
     get_analysis: (id: string) => `/api/v1/media/${id}/analysis`,
+    upload_documents: "/api/v1/media/upload/documents",
+    get_documents: "/api/v1/media/documents",
+    get_document: (id: string) => `/api/v1/media/${id}/document`,
   },
   memories: {
     ask: "/api/v1/memories/ask",

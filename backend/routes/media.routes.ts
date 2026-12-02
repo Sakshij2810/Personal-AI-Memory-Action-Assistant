@@ -9,6 +9,9 @@ import {
   getThumbnailImageFile,
   getImageAnalysis,
   uploadMultipleDocuments,
+  getUserDocuments,
+  getDocumentDetails,
+  reprocessDocument,
 } from "../controllers/media.controller.js";
 
 import { upload } from "../middleware/multer.js";
@@ -31,6 +34,11 @@ mediaRouter.post(
   uploadDocuments.array("documents", 10),
   uploadMultipleDocuments,
 );
+
+// Document review endpoints
+mediaRouter.get("/documents", getUserDocuments);
+mediaRouter.post("/documents/:id/reprocess", reprocessDocument);
+mediaRouter.get("/:id/document", getDocumentDetails);
 
 // Existing media endpoints
 mediaRouter.get("/", getUserImages);

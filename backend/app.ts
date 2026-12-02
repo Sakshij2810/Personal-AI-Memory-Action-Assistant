@@ -15,6 +15,20 @@ import memoryRouter from "./routes/memory.routes.js";
 
 const app = express();
 
+app.get("/__health", (req, res) => {
+  console.log("HEALTH ROUTE HIT");
+
+  return res.status(200).json({
+    success: true,
+    message: "Express server is responding",
+  });
+});
+
+app.use((req, res, next) => {
+  console.log("REQUEST RECEIVED:", req.method, req.originalUrl);
+  next();
+});
+
 app.use(express.json());
 app.use(cookieParser());
 
@@ -40,7 +54,8 @@ app.use("/api/v1/memories", isAuth, memoryRouter);
 const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   console.error("Request error:", err);
 
-  const isDocumentUpload = req.originalUrl.split("?")[0] === "/api/v1/media/upload/documents";
+  const isDocumentUpload =
+    req.originalUrl.split("?")[0] === "/api/v1/media/upload/documents";
 
   // Multer errors
   if (err instanceof multer.MulterError) {

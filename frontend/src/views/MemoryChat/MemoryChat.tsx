@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   FiAlertCircle,
   FiArrowUp,
@@ -14,7 +15,6 @@ import {
   getMemoryConversations,
   getMemoryConversationMessages,
   type MemoryEvidence,
-  type SavedConversation,
 } from "../../apis/memory.api";
 
 interface ChatMessage {
@@ -92,20 +92,16 @@ export default function MemoryChat() {
   const [question, setQuestion] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [conversations, setConversations] = useState<SavedConversation[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
-  const refreshConversations = async () => {
-    try {
-      setConversations(await getMemoryConversations());
-    } catch (error) {
-      console.error("Unable to load conversations:", error);
-    }
-  };
-
-  useEffect(() => {
-    void refreshConversations();
-  }, []);
+  const {
+    data: conversations = [],
+    refetch: refreshConversations,
+  } = useQuery({
+    queryKey: ["memory-conversations"],
+    queryFn: getMemoryConversations,
+    retry: false,
+  });
 
   const openConversation = async (id: string) => {
     if (!id || isLoading || isLoadingHistory) return;

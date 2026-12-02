@@ -91,6 +91,23 @@ END $$;
 
 
 -- =========================================================
+-- 7. DOCUMENT PROCESSING STATUS
+-- =========================================================
+
+DO $$
+BEGIN
+    CREATE TYPE document_processing_status_enum AS ENUM (
+        'pending',
+        'processing',
+        'completed',
+        'failed'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+
+-- =========================================================
 -- 7. MEDIA FILES TABLE
 -- =========================================================
 
@@ -133,7 +150,18 @@ CREATE TABLE IF NOT EXISTS media_files (
 
     face_processing_error TEXT,
 
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    -- Document processing lifecycle
+    document_processing_status document_processing_status_enum,
+    document_processing_attempt_count INTEGER NOT NULL DEFAULT 0
+        CHECK (document_processing_attempt_count >= 0),
+    document_processing_error TEXT,
+    document_processing_started_at TIMESTAMPTZ,
+    document_processed_at TIMESTAMPTZ,
+
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    -- Required for strict user-scoped document ownership.
+    CONSTRAINT media_files_id_user_id_unique UNIQUE (id, user_id)
 );
 
 
@@ -251,6 +279,105 @@ CREATE TABLE IF NOT EXISTS detected_faces (
 
 CREATE INDEX IF NOT EXISTS idx_detected_faces_media_file_id
 ON detected_faces(media_file_id);
+
+
+-- =========================================================
+-- 13. DOCUMENT PROCESSING INDEX
+-- =========================================================
+
+CREATE INDEX IF NOT EXISTS idx_media_files_document_processing
+ON media_files (
+    document_processing_status,
+    document_processing_started_at
+)
+WHERE document_processing_status IN ('pending', 'processing');
+
+
+-- =========================================================
+-- 14. DOCUMENT PAGES
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS document_pages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    media_file_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+
+    page_number INTEGER NOT NULL CHECK (page_number > 0),
+    text TEXT NOT NULL DEFAULT '',
+    character_count INTEGER NOT NULL DEFAULT 0,
+
+    extraction_method VARCHAR(20) NOT NULL
+        CHECK (extraction_method IN ('pdf_text', 'gemini_ocr')),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT document_pages_character_count_nonnegative_check
+        CHECK (character_count >= 0),
+
+    CONSTRAINT document_pages_character_count_check
+        CHECK (character_count = char_length(text)),
+
+    CONSTRAINT document_pages_media_page_unique
+        UNIQUE (media_file_id, page_number),
+
+    CONSTRAINT document_pages_media_owner_fk
+        FOREIGN KEY (media_file_id, user_id)
+        REFERENCES media_files(id, user_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_pages_user_media
+ON document_pages(user_id, media_file_id);
+
+
+-- =========================================================
+-- 15. DOCUMENT EXTRACTED FIELDS
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS document_extracted_fields (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    media_file_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+
+    field_key VARCHAR(100) NOT NULL
+        CHECK (length(trim(field_key)) > 0),
+
+    field_value TEXT NOT NULL
+        CHECK (length(trim(field_value)) > 0),
+
+    normalized_value TEXT,
+
+    page_number INTEGER NOT NULL
+        CHECK (page_number > 0),
+
+    confidence NUMERIC(4,3)
+        CHECK (confidence >= 0 AND confidence <= 1),
+
+    evidence TEXT NOT NULL
+        CHECK (length(trim(evidence)) > 0),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT document_extracted_fields_media_owner_fk
+        FOREIGN KEY (media_file_id, user_id)
+        REFERENCES media_files(id, user_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT document_extracted_fields_page_fk
+        FOREIGN KEY (media_file_id, page_number)
+        REFERENCES document_pages(media_file_id, page_number)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_extracted_fields_user_media
+ON document_extracted_fields(user_id, media_file_id);
+
+CREATE INDEX IF NOT EXISTS idx_document_extracted_fields_key
+ON document_extracted_fields(user_id, field_key);
 
 
 -- =========================================================

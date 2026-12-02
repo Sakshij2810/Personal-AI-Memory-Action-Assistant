@@ -10,8 +10,9 @@ import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
 import { getAnalysisByMediaId } from "../services/ai/image-analysis/analysis.repository.js";
 import { enqueueImageAnalysisJobs } from "../helpers/analysis.helper.js";
 import { enqueueFaceProcessingJobs } from "../helpers/face.helper.js";
-import { enqueueDocumentProcessingJobs } from "../helpers/document-processing.helper.js";
+import { enqueueDocumentProcessingJob, enqueueDocumentProcessingJobs } from "../helpers/document-processing.helper.js";
 import { deleteFaceCropsForMedia } from "../services/faces/face-crop.service.js";
+import { getDocumentPages, getDocumentExtractedFields, resetFailedDocumentForReprocessing } from "../services/documents/document.repository.js";
 
 // -------------------------------------------------------------------------- Controllers --------------------------------------------------------------------------
 
@@ -823,6 +824,182 @@ export const uploadMultipleDocuments = async (
     return res.status(500).json({
       success: false,
       message: "Failed to save document metadata.",
+    });
+  }
+};
+
+
+/**
+ * List the authenticated user's supported documents.
+ */
+export const getUserDocuments = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    const result = await pool.query(
+      `
+      SELECT
+        id, filename, mime_type, file_size, uploaded_at,
+        document_processing_status, document_processing_error,
+        document_processing_attempt_count, document_processed_at
+      FROM media_files
+      WHERE user_id = $1
+        AND status = 'uploaded'
+        AND mime_type IN (
+          'application/pdf', 'image/jpeg', 'image/png', 'image/webp'
+        )
+      ORDER BY uploaded_at DESC
+      `,
+      [userId],
+    );
+
+    return res.status(200).json({
+      success: true,
+      count: result.rows.length,
+      documents: result.rows,
+    });
+  } catch (error) {
+    console.error("Get user documents error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch documents.",
+    });
+  }
+};
+
+/**
+ * Return extracted pages and structured fields for one owned document.
+ */
+export const getDocumentDetails = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const documentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+    if (!documentId) {
+      return res.status(400).json({ success: false, message: "Invalid document ID." });
+    }
+
+    const result = await pool.query(
+      `
+      SELECT
+        id, filename, mime_type, file_size, uploaded_at,
+        document_processing_status, document_processing_error,
+        document_processing_attempt_count, document_processed_at
+      FROM media_files
+      WHERE id = $1
+        AND user_id = $2
+        AND status = 'uploaded'
+        AND mime_type IN (
+          'application/pdf', 'image/jpeg', 'image/png', 'image/webp'
+        )
+      `,
+      [documentId, userId],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Document not found." });
+    }
+
+    const [pages, fields] = await Promise.all([
+      getDocumentPages({ mediaId: documentId, userId }),
+      getDocumentExtractedFields({ mediaId: documentId, userId }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      document: result.rows[0],
+      pages,
+      fields,
+    });
+  } catch (error) {
+    console.error("Get document details error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch document details.",
+    });
+  }
+};
+
+
+/**
+ * Requeue an owned document whose previous processing attempt failed.
+ */
+export const reprocessDocument = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const documentId = Array.isArray(req.params.id)
+      ? req.params.id[0]
+      : req.params.id;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    if (!documentId) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document ID.",
+      });
+    }
+
+    const reset = await resetFailedDocumentForReprocessing(documentId, userId);
+
+    if (!reset) {
+      const existing = await pool.query(
+        `
+        SELECT document_processing_status
+        FROM media_files
+        WHERE id = $1
+          AND user_id = $2
+          AND status = 'uploaded'
+          AND mime_type IN (
+            'application/pdf', 'image/jpeg', 'image/png', 'image/webp'
+          )
+        `,
+        [documentId, userId],
+      );
+
+      if (existing.rowCount === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Document not found.",
+        });
+      }
+
+      return res.status(409).json({
+        success: false,
+        message: "Only failed documents can be reprocessed.",
+        status: existing.rows[0].document_processing_status,
+      });
+    }
+
+    try {
+      await enqueueDocumentProcessingJob(documentId, userId);
+      return res.status(202).json({
+        success: true,
+        message: "Document reprocessing queued.",
+        processingQueued: true,
+      });
+    } catch (queueError) {
+      // The periodic recovery worker will enqueue this pending document.
+      console.error("Document reprocessing enqueue failed:", queueError);
+      return res.status(202).json({
+        success: true,
+        message: "Document reprocessing scheduled for recovery.",
+        processingQueued: false,
+      });
+    }
+  } catch (error) {
+    console.error("Document reprocessing error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reprocess document.",
     });
   }
 };

@@ -75,9 +75,6 @@ const PeopleRecognition = () => {
     useState<SelectedFaceReview | null>(null);
   const [selectedPersonId, setSelectedPersonId] = useState("");
 
-  console.log("relationship....", relationship);
-  console.log("personName....", personName);
-
   const { data, isPending, isError, isFetching, refetch } =
     useFaceGroups(threshold);
   const { data: peopleData, isPending: isPeoplePending } = usePeople();

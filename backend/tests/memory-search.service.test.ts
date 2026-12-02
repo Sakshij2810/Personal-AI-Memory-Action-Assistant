@@ -154,6 +154,44 @@ describe("Semantic memory search service", () => {
     expect(results[1].mediaId).toBe("m2");
   });
 
+  it("preserves document page evidence through semantic retrieval and fusion", () => {
+    const date = new Date("2026-12-01T10:00:00Z");
+
+    const results = reciprocalRankFusion(
+      [
+        {
+          embeddingId: "document-embedding-1",
+          mediaId: "document-1",
+          filename: "invoice.pdf",
+          mimeType: "application/pdf",
+          uploadedAt: date,
+          content: "Invoice total: ₹12,500",
+          embeddingType: "text",
+          sourceMetadata: {
+            source: "document_pages",
+            pageNumber: 2,
+            startOffset: 120,
+            endOffset: 143,
+          },
+          similarity: 0.92,
+        },
+      ],
+      [],
+      [],
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0].documentMatches).toEqual([
+      {
+        pageNumber: 2,
+        content: "Invoice total: ₹12,500",
+        startOffset: 120,
+        endOffset: 143,
+        similarity: 0.92,
+      },
+    ]);
+  });
+
   it("runs all retrieval strategies and merges their results", async () => {
     const date = new Date("2026-12-01T10:00:00Z");
 

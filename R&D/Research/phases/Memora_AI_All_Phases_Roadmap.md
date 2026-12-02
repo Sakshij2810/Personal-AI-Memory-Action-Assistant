@@ -611,16 +611,16 @@ Python, FastAPI, PaddleOCR or another evaluated OCR solution, PDF extraction lib
 - [x] Implement PDF text extraction.
 - [x] Implement OCR for screenshots and scanned documents.
 - [x] Evaluate handwritten text extraction.
-- [ ] Extract useful structured fields.
+- [x] Extract useful structured fields.
 - [x] Store document text with page-level source references.
-- [ ] Implement document chunking.
-- [ ] Generate embeddings for document chunks.
-- [ ] Integrate document chunks into hybrid retrieval.
-- [ ] Build the document review interface.
-- [ ] Display extracted fields and source pages.
-- [ ] Add document search to the assistant's retrieval tools.
-- [ ] Test receipts, tickets, screenshots, notes and multi-page PDFs.
-- [ ] Test extraction failures and document reprocessing.
+- [x] Implement document chunking.
+- [x] Generate embeddings for document chunks.
+- [x] Integrate document chunks into hybrid retrieval.
+- [x] Build the document review interface.
+- [x] Display extracted fields and source pages.
+- [x] Add document search to the assistant's retrieval tools.
+- [x] Test receipts, tickets, screenshots, notes and multi-page PDFs.
+- [x] Test extraction failures and document reprocessing.
 
 ## 5. Skills to Gain
 

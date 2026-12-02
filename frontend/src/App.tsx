@@ -19,6 +19,7 @@ import PeopleRecognition from "./views/PeopleRecognition/PeopleRecognition";
 import PersonGallery from "./views/People/PersonGallery";
 import PeopleDirectory from "./views/People/PeopleDirectory";
 import MemoryChat from "./views/MemoryChat/MemoryChat";
+import DocumentIntelligence from "./views/DocumentIntelligence/DocumentIntelligence";
 
 // ---------------------------- PersonGallery Route ----------------------------
 function PersonGalleryRoute() {
@@ -134,6 +135,12 @@ function App() {
           <Route
             path={REACT_APP_NAV_ROUTES.memory_search}
             element={<MemoryChat />}
+          />
+
+          {/* ------------------- Document Intelligence ------------------- */}
+          <Route
+            path={REACT_APP_NAV_ROUTES.document_intelligence}
+            element={<DocumentIntelligence />}
           />
         </Route>
       </Routes>

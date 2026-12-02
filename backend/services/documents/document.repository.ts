@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import type { ProcessedDocumentPage } from "./document-processing.service.js";
+import type { ExtractedDocumentField } from "../ai/documents/document-field-extraction.service.js";
 
 export type DocumentProcessingStatus =
   | "pending"
@@ -54,12 +55,44 @@ export const markDocumentProcessing = async (
   return (result.rowCount ?? 0) === 1;
 };
 
+export const resetFailedDocumentForReprocessing = async (
+  mediaId: string,
+  userId: string,
+): Promise<boolean> => {
+  const result = await pool.query(
+    `
+    UPDATE media_files
+    SET
+      document_processing_status = 'pending',
+      document_processing_error = NULL,
+      document_processing_started_at = NULL,
+      document_processed_at = NULL,
+      updated_at = NOW()
+    WHERE id = $1
+      AND user_id = $2
+      AND status = 'uploaded'
+      AND mime_type IN (
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'image/webp'
+      )
+      AND document_processing_status = 'failed'
+    RETURNING id
+    `,
+    [mediaId, userId],
+  );
+
+  return (result.rowCount ?? 0) === 1;
+};
+
 export const saveDocumentPages = async (input: {
   mediaId: string;
   userId: string;
   pages: ProcessedDocumentPage[];
+  fields?: ExtractedDocumentField[];
 }): Promise<void> => {
-  const { mediaId, userId, pages } = input;
+  const { mediaId, userId, pages, fields = [] } = input;
 
   if (!mediaId || !userId) {
     throw new Error("mediaId and userId are required.");
@@ -92,6 +125,20 @@ export const saveDocumentPages = async (input: {
     }
 
     pageNumbers.add(page.pageNumber);
+  }
+
+  for (const field of fields) {
+    if (
+      !pageNumbers.has(field.pageNumber) ||
+      !field.key.trim() ||
+      !field.value.trim() ||
+      !field.evidence.trim() ||
+      !Number.isFinite(field.confidence) ||
+      field.confidence < 0 ||
+      field.confidence > 1
+    ) {
+      throw new Error("Invalid extracted document field or page reference.");
+    }
   }
 
   const client = await pool.connect();
@@ -145,6 +192,34 @@ export const saveDocumentPages = async (input: {
           page.text,
           page.characterCount,
           page.extractionMethod,
+        ],
+      );
+    }
+
+    for (const field of fields) {
+      await client.query(
+        `
+        INSERT INTO document_extracted_fields (
+          media_file_id,
+          user_id,
+          field_key,
+          field_value,
+          normalized_value,
+          page_number,
+          confidence,
+          evidence
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `,
+        [
+          mediaId,
+          userId,
+          field.key,
+          field.value,
+          field.normalizedValue ?? null,
+          field.pageNumber,
+          field.confidence,
+          field.evidence,
         ],
       );
     }
@@ -237,6 +312,68 @@ export const getDocumentPages = async (input: {
     extractionMethod: row.extraction_method,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }));
+};
+
+export interface DocumentExtractedFieldRecord {
+  id: string;
+  mediaId: string;
+  fieldKey: string;
+  fieldValue: string;
+  normalizedValue: string | null;
+  pageNumber: number;
+  confidence: number | null;
+  evidence: string;
+  createdAt: Date;
+}
+
+export const getDocumentExtractedFields = async (input: {
+  mediaId: string;
+  userId: string;
+}): Promise<DocumentExtractedFieldRecord[]> => {
+  const result = await pool.query<{
+    id: string;
+    media_file_id: string;
+    field_key: string;
+    field_value: string;
+    normalized_value: string | null;
+    page_number: number;
+    confidence: string | null;
+    evidence: string;
+    created_at: Date;
+  }>(
+    `
+    SELECT
+      field.id,
+      field.media_file_id,
+      field.field_key,
+      field.field_value,
+      field.normalized_value,
+      field.page_number,
+      field.confidence,
+      field.evidence,
+      field.created_at
+    FROM document_extracted_fields field
+    INNER JOIN media_files media
+      ON media.id = field.media_file_id
+     AND media.user_id = field.user_id
+    WHERE field.media_file_id = $1
+      AND field.user_id = $2
+    ORDER BY field.page_number ASC, field.field_key ASC
+    `,
+    [input.mediaId, input.userId],
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    mediaId: row.media_file_id,
+    fieldKey: row.field_key,
+    fieldValue: row.field_value,
+    normalizedValue: row.normalized_value,
+    pageNumber: row.page_number,
+    confidence: row.confidence === null ? null : Number(row.confidence),
+    evidence: row.evidence,
+    createdAt: row.created_at,
   }));
 };
 

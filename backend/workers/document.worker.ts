@@ -14,6 +14,10 @@ import {
 
 import { processPDFDocument } from "../services/documents/document-processing.service.js";
 import { processImageDocument } from "../services/documents/image-document-processing.service.js";
+import { extractDocumentFields } from "../services/ai/documents/document-field-extraction.service.js";
+import { chunkDocumentPages } from "../services/documents/document-chunking.service.js";
+import { generateTextEmbedding } from "../services/ai/rag/embeddings/embedding.service.js";
+import { saveDocumentChunkEmbeddings } from "../services/ai/rag/vector-store/embedding.repository.js";
 import pool from "../config/db.js";
 import { recoverUnqueuedDocumentJobs } from "../helpers/document-processing.helper.js";
 
@@ -68,9 +72,33 @@ export const documentWorker = new Worker<ProcessDocumentJobData>(
                 throw new Error(`Unsupported document MIME type: ${mime_type}`);
               })();
 
+      const extraction = await extractDocumentFields(
+        result.pages.map((page) => ({
+          pageNumber: page.pageNumber,
+          text: page.text,
+        })),
+      );
+
+      const chunks = chunkDocumentPages(
+        result.pages.map((page) => ({
+          pageNumber: page.pageNumber,
+          text: page.text,
+        })),
+      );
+
+      const chunkEmbeddings = [];
+
+      for (const chunk of chunks) {
+        chunkEmbeddings.push({
+          ...chunk,
+          embedding: await generateTextEmbedding(chunk.content),
+        });
+      }
+
       await saveDocumentPages({
         mediaId,
         userId,
+        fields: extraction.fields,
         pages: result.pages.map((page) => ({
           pageNumber: page.pageNumber,
           text: page.text,
@@ -79,7 +107,18 @@ export const documentWorker = new Worker<ProcessDocumentJobData>(
         })),
       });
 
-      return { success: true, mediaId, pageCount: result.pageCount };
+      await saveDocumentChunkEmbeddings({
+        userId,
+        mediaId,
+        chunks: chunkEmbeddings,
+      });
+
+      return {
+        success: true,
+        mediaId,
+        pageCount: result.pageCount,
+        chunkCount: chunks.length,
+      };
     } catch (error) {
       await markDocumentProcessingFailed(
         mediaId,

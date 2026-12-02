@@ -805,4 +805,102 @@ describe("Media upload integration tests", () => {
     expect(dbResult.rowCount).toBe(0);
   });
 
+
+  it("requeues a failed document and resets its processing state", async () => {
+    const pdfBuffer = Buffer.from("%PDF-1.4\n%%EOF");
+
+    const upload = await request(app)
+      .post("/api/v1/media/upload/documents")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("documents", pdfBuffer, {
+        filename: "retry-document.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(upload.status).toBe(201);
+
+    const documentId = upload.body.documents[0].id;
+    const jobId = `document-${documentId}`;
+    const originalJob = await documentProcessingQueue.getJob(jobId);
+
+    expect(originalJob).toBeDefined();
+    await originalJob!.remove();
+
+    await pool.query(
+      `
+      UPDATE media_files
+      SET
+        document_processing_status = 'failed',
+        document_processing_error = 'Synthetic extraction failure',
+        document_processing_attempt_count = 3
+      WHERE id = $1 AND user_id = $2
+      `,
+      [documentId, userId],
+    );
+
+    const response = await request(app)
+      .post(`/api/v1/media/documents/${documentId}/reprocess`)
+      .set("Cookie", `session=${sessionId}`);
+
+    expect(response.status).toBe(202);
+    expect(response.body.success).toBe(true);
+    expect(response.body.processingQueued).toBe(true);
+
+    const dbResult = await pool.query(
+      `
+      SELECT
+        document_processing_status,
+        document_processing_error,
+        document_processing_attempt_count
+      FROM media_files
+      WHERE id = $1 AND user_id = $2
+      `,
+      [documentId, userId],
+    );
+
+    expect(dbResult.rows[0]).toMatchObject({
+      document_processing_status: "pending",
+      document_processing_error: null,
+      document_processing_attempt_count: 3,
+    });
+
+    const retryJob = await documentProcessingQueue.getJob(jobId);
+    expect(retryJob).toBeDefined();
+    expect(retryJob?.data).toMatchObject({
+      mediaId: documentId,
+      userId,
+    });
+  });
+
+  it("rejects reprocessing a document that has not failed", async () => {
+    const pdfBuffer = Buffer.from("%PDF-1.4\n%%EOF");
+
+    const upload = await request(app)
+      .post("/api/v1/media/upload/documents")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("documents", pdfBuffer, {
+        filename: "pending-document.pdf",
+        contentType: "application/pdf",
+      });
+
+    expect(upload.status).toBe(201);
+
+    const documentId = upload.body.documents[0].id;
+
+    const response = await request(app)
+      .post(`/api/v1/media/documents/${documentId}/reprocess`)
+      .set("Cookie", `session=${sessionId}`);
+
+    expect(response.status).toBe(409);
+    expect(response.body.success).toBe(false);
+    expect(response.body.status).toBe("pending");
+  });
+
+  it("requires authentication to reprocess a document", async () => {
+    const response = await request(app)
+      .post("/api/v1/media/documents/00000000-0000-0000-0000-000000000000/reprocess");
+
+    expect(response.status).toBe(401);
+  });
+
 });

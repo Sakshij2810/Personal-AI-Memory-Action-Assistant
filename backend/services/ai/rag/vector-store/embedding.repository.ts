@@ -404,3 +404,131 @@ export async function searchMemoriesByMetadata(
     labels: row.labels,
   }));
 }
+
+export interface DocumentChunkEmbeddingInput {
+  chunkIndex: number;
+  pageNumber: number;
+  content: string;
+  startOffset: number;
+  endOffset: number;
+  embedding: GeneratedEmbedding;
+}
+
+export async function saveDocumentChunkEmbeddings(input: {
+  userId: string;
+  mediaId: string;
+  chunks: DocumentChunkEmbeddingInput[];
+}): Promise<void> {
+  const { userId, mediaId, chunks } = input;
+
+  if (!userId || !mediaId) {
+    throw new Error("userId and mediaId are required.");
+  }
+
+  const indexes = new Set<number>();
+
+  for (const chunk of chunks) {
+    if (
+      !Number.isInteger(chunk.chunkIndex) ||
+      chunk.chunkIndex < 0 ||
+      indexes.has(chunk.chunkIndex) ||
+      !Number.isInteger(chunk.pageNumber) ||
+      chunk.pageNumber < 1 ||
+      !chunk.content.trim() ||
+      chunk.startOffset < 0 ||
+      chunk.endOffset <= chunk.startOffset ||
+      chunk.embedding.values.length !== 768 ||
+      !chunk.embedding.values.every(Number.isFinite)
+    ) {
+      throw new Error("Invalid document chunk embedding input.");
+    }
+
+    indexes.add(chunk.chunkIndex);
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const media = await client.query(
+      `SELECT id FROM media_files WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+      [mediaId, userId],
+    );
+
+    if (media.rowCount !== 1) {
+      throw new Error("Document not found or access denied.");
+    }
+
+    for (const chunk of chunks) {
+      const { embedding } = chunk;
+
+      await client.query(
+        `
+        INSERT INTO memory_embeddings (
+          user_id, media_file_id, embedding_type, chunk_index,
+          content, source_metadata, embedding, provider, model,
+          dimensions, content_hash, status, embedded_at, updated_at
+        )
+        VALUES (
+          $1, $2, 'text', $3, $4, $5::jsonb, $6::vector,
+          $7, $8, $9, $10, 'completed', NOW(), NOW()
+        )
+        ON CONFLICT (
+          media_file_id, embedding_type, chunk_index, provider, model
+        )
+        DO UPDATE SET
+          user_id = EXCLUDED.user_id,
+          content = EXCLUDED.content,
+          source_metadata = EXCLUDED.source_metadata,
+          embedding = EXCLUDED.embedding,
+          dimensions = EXCLUDED.dimensions,
+          content_hash = EXCLUDED.content_hash,
+          status = 'completed',
+          error_message = NULL,
+          embedded_at = NOW(),
+          updated_at = NOW()
+        WHERE memory_embeddings.content_hash
+          IS DISTINCT FROM EXCLUDED.content_hash
+           OR memory_embeddings.status <> 'completed'
+        `,
+        [
+          userId,
+          mediaId,
+          chunk.chunkIndex,
+          chunk.content,
+          JSON.stringify({
+            source: "document_pages",
+            pageNumber: chunk.pageNumber,
+            startOffset: chunk.startOffset,
+            endOffset: chunk.endOffset,
+          }),
+          `[${embedding.values.join(",")}]`,
+          embedding.provider,
+          embedding.model,
+          embedding.dimensions,
+          embedding.contentHash,
+        ],
+      );
+    }
+
+    await client.query(
+      `
+      DELETE FROM memory_embeddings
+      WHERE media_file_id = $1
+        AND user_id = $2
+        AND embedding_type = 'text'
+        AND source_metadata->>'source' = 'document_pages'
+        AND NOT (chunk_index = ANY($3::integer[]))
+      `,
+      [mediaId, userId, chunks.map((chunk) => chunk.chunkIndex)],
+    );
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}

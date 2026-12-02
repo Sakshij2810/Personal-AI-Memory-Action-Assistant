@@ -58,6 +58,13 @@ export interface HybridMemorySearchResult {
     keyword?: number;
     structured?: number;
   };
+  documentMatches: Array<{
+    pageNumber: number;
+    content: string;
+    startOffset: number;
+    endOffset: number;
+    similarity: number;
+  }>;
 }
 
 export function reciprocalRankFusion(
@@ -77,6 +84,8 @@ export function reciprocalRankFusion(
       description?: string | null;
       content?: string | null;
       labels?: unknown;
+      sourceMetadata?: Record<string, unknown>;
+      similarity?: number;
     }>,
     source: "semantic" | "keyword" | "structured",
   ) => {
@@ -94,6 +103,7 @@ export function reciprocalRankFusion(
         score: 0,
         sources: [],
         ranks: {},
+        documentMatches: [],
       };
 
       if (item.description) {
@@ -104,6 +114,28 @@ export function reciprocalRankFusion(
 
       if (item.labels !== undefined && item.labels !== null) {
         result.labels = item.labels;
+      }
+
+      if (
+        source === "semantic" &&
+        item.sourceMetadata?.source === "document_pages"
+      ) {
+        const metadata = item.sourceMetadata;
+
+        if (
+          typeof metadata.pageNumber === "number" &&
+          typeof metadata.startOffset === "number" &&
+          typeof metadata.endOffset === "number" &&
+          item.content
+        ) {
+          result.documentMatches.push({
+            pageNumber: metadata.pageNumber,
+            startOffset: metadata.startOffset,
+            endOffset: metadata.endOffset,
+            content: item.content,
+            similarity: item.similarity ?? 0,
+          });
+        }
       }
 
       result.score += 1 / (k + rank);
@@ -118,7 +150,14 @@ export function reciprocalRankFusion(
   addResults(keyword, "keyword");
   addResults(structured, "structured");
 
-  return [...merged.values()].sort((a, b) => b.score - a.score);
+  return [...merged.values()]
+    .map((result) => ({
+      ...result,
+      documentMatches: result.documentMatches.sort(
+        (a, b) => b.similarity - a.similarity,
+      ),
+    }))
+    .sort((a, b) => b.score - a.score);
 }
 
 export interface HybridMemorySearchInput {
