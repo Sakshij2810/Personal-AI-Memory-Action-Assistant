@@ -26,7 +26,7 @@ import {
 import {
   createAnalysisRecord,
   updateAnalysisStatus,
-} from "../services/ai/analysis.repository.js";
+} from "../services/ai/image-analysis/analysis.repository.js";
 
 describe("Image analysis recovery integration tests", () => {
   let userId: string;

@@ -1,26 +1,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../services/ai/embedding.service.js", () => ({
+vi.mock("../services/ai/rag/embeddings/embedding.service.js", () => ({
   generateQueryEmbedding: vi.fn(),
 }));
 
-vi.mock("../services/ai/embedding.repository.js", () => ({
+vi.mock("../services/ai/rag/vector-store/embedding.repository.js", () => ({
   searchMemoriesByVector: vi.fn(),
   searchMemoriesByKeyword: vi.fn(),
   searchMemoriesByMetadata: vi.fn(),
 }));
 
-import { generateQueryEmbedding } from "../services/ai/embedding.service.js";
+import { generateQueryEmbedding } from "../services/ai/rag/embeddings/embedding.service.js";
 import {
   searchMemoriesByKeyword,
   searchMemoriesByMetadata,
   searchMemoriesByVector,
-} from "../services/ai/embedding.repository.js";
+} from "../services/ai/rag/vector-store/embedding.repository.js";
 import {
   hybridMemorySearch,
   reciprocalRankFusion,
   semanticMemorySearch,
-} from "../services/ai/memory-search.service.js";
+} from "../services/ai/rag/retrieval/hybrid/memory-search.service.js";
 
 const mockEmbedding = {
   values: Array(768).fill(0.1),

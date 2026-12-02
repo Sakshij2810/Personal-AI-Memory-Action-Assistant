@@ -1,4 +1,4 @@
-import type { HybridMemorySearchResult } from "./memory-search.service.js";
+import type { HybridMemorySearchResult } from "../retrieval/hybrid/memory-search.service.js";
 
 export interface RerankOptions {
   semanticWeight?: number;

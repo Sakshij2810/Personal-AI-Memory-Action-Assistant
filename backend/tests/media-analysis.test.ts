@@ -16,7 +16,7 @@ import {
   createAnalysisRecord,
   updateAnalysisStatus,
   updateAnalysisResult,
-} from "../services/ai/analysis.repository.js";
+} from "../services/ai/image-analysis/analysis.repository.js";
 
 describe("GET /api/v1/media/:id/analysis integration tests", () => {
   let userId: string;

@@ -11,13 +11,13 @@ import pool from "../config/db.js";
 
 import type { AnalyzeImageJobData } from "../queues/analysis.queue.js";
 
-import { aiService } from "../services/ai/ai.service.js";
+import { aiService } from "../services/ai/image-analysis/ai.service.js";
 import {
   createAnalysisRecord,
   updateAnalysisStatus,
   updateAnalysisResult,
-} from "../services/ai/analysis.repository.js";
-import { registerAIProviders } from "../services/ai/register.js";
+} from "../services/ai/image-analysis/analysis.repository.js";
+import { registerAIProviders } from "../services/ai/image-analysis/register.js";
 import { enqueueEmbeddingJob } from "../helpers/embedding.helper.js";
 import {
   recoverStuckImageAnalysisJobs,

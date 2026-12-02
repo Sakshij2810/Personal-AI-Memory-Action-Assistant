@@ -1,5 +1,5 @@
 import embeddingQueue from "../queues/embedding.queue.js";
-import { findMediaNeedingEmbeddings } from "../services/ai/embedding.repository.js";
+import { findMediaNeedingEmbeddings } from "../services/ai/rag/vector-store/embedding.repository.js";
 
 const ACTIVE_STATES = [
   "waiting",

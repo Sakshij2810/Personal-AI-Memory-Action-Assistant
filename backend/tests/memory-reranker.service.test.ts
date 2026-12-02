@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { rerankMemories } from "../services/ai/memory-reranker.service.js";
-import type { HybridMemorySearchResult } from "../services/ai/memory-search.service.js";
+import { rerankMemories } from "../services/ai/rag/reranking/memory-reranker.service.js";
+import type { HybridMemorySearchResult } from "../services/ai/rag/retrieval/hybrid/memory-search.service.js";
 
 const createResult = (
   mediaId: string,

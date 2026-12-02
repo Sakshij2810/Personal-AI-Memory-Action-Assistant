@@ -1,6 +1,6 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
-import { env } from "../../lib/env.js";
+import { env } from "../../../../lib/env.js";
 
 const QueryIntentOutputSchema = z.object({
   searchQuery: z.string(),

@@ -7,7 +7,7 @@ import {
   generateEvaluationQueryEmbedding,
   generateEvaluationImageEmbedding,
   type EvaluationProvider,
-} from "../services/ai/providers/embedding-evaluation.providers.js";
+} from "./evaluation/embedding-evaluation.providers.js";
 
 const providers: EvaluationProvider[] = ["gemini", "voyage", "cohere"];
 

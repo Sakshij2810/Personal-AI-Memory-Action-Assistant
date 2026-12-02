@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { GoogleGenAI } from "@google/genai";
-import { env } from "../../lib/env.js";
+import { env } from "../../../../lib/env.js";
 
 const MODEL = "gemini-embedding-2";
 const DIMENSIONS = 768;

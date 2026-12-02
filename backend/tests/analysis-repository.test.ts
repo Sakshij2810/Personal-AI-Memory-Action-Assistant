@@ -20,7 +20,7 @@ import {
   updateAnalysisStatus,
   updateAnalysisResult,
   getAnalysisByMediaId,
-} from "../services/ai/analysis.repository.js";
+} from "../services/ai/image-analysis/analysis.repository.js";
 
 describe("Analysis repository integration tests", () => {
   let userId: string;

@@ -3,7 +3,7 @@ import {
   listConversations,
   getConversationMessages,
   conversationBelongsToUser,
-} from "../services/ai/memory-conversation.service.js";
+} from "../services/ai/conversations/memory-conversation.service.js";
 
 export async function getMemoryConversations(req: Request, res: Response) {
   const userId = req.user?.id;
@@ -26,13 +26,21 @@ export async function getMemoryConversationMessages(
   const conversationId = String(req.params.conversationId ?? "");
 
   if (!userId) return res.status(401).json({ success: false });
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conversationId)) {
-    return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      conversationId,
+    )
+  ) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Invalid conversation ID." });
   }
 
   try {
     if (!(await conversationBelongsToUser(userId, conversationId))) {
-      return res.status(404).json({ success: false, message: "Conversation not found." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Conversation not found." });
     }
 
     const messages = await getConversationMessages(userId, conversationId);

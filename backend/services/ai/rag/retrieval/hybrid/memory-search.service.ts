@@ -1,11 +1,11 @@
 // services/ai/memory-search.service.ts
 
-import { generateQueryEmbedding } from "./embedding.service.js";
+import { generateQueryEmbedding } from "../../embeddings/embedding.service.js";
 
 import {
   searchMemoriesByVector,
   type SemanticSearchResult,
-} from "./embedding.repository.js";
+} from "../../vector-store/embedding.repository.js";
 
 export interface SemanticMemorySearchInput {
   userId: string;
@@ -42,7 +42,7 @@ import {
   searchMemoriesByMetadata,
   type KeywordSearchResult,
   type StructuredSearchResult,
-} from "./embedding.repository.js";
+} from "../../vector-store/embedding.repository.js";
 
 export interface HybridMemorySearchResult {
   mediaId: string;

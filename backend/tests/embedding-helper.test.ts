@@ -24,7 +24,7 @@ import {
 import {
   createAnalysisRecord,
   updateAnalysisResult,
-} from "../services/ai/analysis.repository.js";
+} from "../services/ai/image-analysis/analysis.repository.js";
 
 describe("Memory embedding recovery integration tests", () => {
   let userId: string;

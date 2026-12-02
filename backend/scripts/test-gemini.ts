@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { geminiImageAnalysisProvider } from "../services/ai/providers/gemini.provider.js";
+import { geminiImageAnalysisProvider } from "../services/ai/image-analysis/providers/gemini.provider.js";
 
 async function main() {
   // Get image path from terminal argument.

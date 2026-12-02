@@ -1,15 +1,13 @@
-// backend/services/ai/registry.ts
-// Central directory of AI providers : keeps track of available provider implementations and lets us retrieve one.
+// Central registry for image-analysis providers.
 
-import { ImageAnalysisProvider, ProviderName } from "./types.js";
+import type { ImageAnalysisProvider, ProviderName } from "./types.js";
 
 const providers = new Map<ProviderName, ImageAnalysisProvider>();
 
-// register Image Analysis Provider
 export function registerImageAnalysisProvider(
   name: ProviderName,
   provider: ImageAnalysisProvider,
-) {
+): void {
   if (providers.has(name)) {
     throw new Error(`Provider "${name}" is already registered.`);
   }
@@ -17,8 +15,9 @@ export function registerImageAnalysisProvider(
   providers.set(name, provider);
 }
 
-// get Image Analysis Provider
-export function getImageAnalysisProvider(name: ProviderName) {
+export function getImageAnalysisProvider(
+  name: ProviderName,
+): ImageAnalysisProvider {
   const provider = providers.get(name);
 
   if (!provider) {

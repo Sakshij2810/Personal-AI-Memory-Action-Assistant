@@ -1,5 +1,5 @@
-import pool from "../../config/db.js";
-import type { MemoryAnswer } from "./memory-answer.service.js";
+import pool from "../../../config/db.js";
+import type { MemoryAnswer } from "../rag/generation/memory-answer.service.js";
 
 export interface ConversationMessage {
   id: string;

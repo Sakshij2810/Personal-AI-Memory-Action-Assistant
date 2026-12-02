@@ -1,7 +1,7 @@
 // backend/services/ai/embedding.repository.ts
 
-import pool from "../../config/db.js";
-import type { GeneratedEmbedding } from "./embedding.service.js";
+import pool from "../../../../config/db.js";
+import type { GeneratedEmbedding } from "../embeddings/embedding.service.js";
 
 export type EmbeddingType = "text" | "image";
 

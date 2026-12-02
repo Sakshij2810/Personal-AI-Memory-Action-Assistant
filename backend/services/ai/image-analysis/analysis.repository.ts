@@ -4,7 +4,7 @@ This file will contain the SQL operations. Keeping database queries separate fro
 means our AI service won't become responsible for database persistence.
 */
 
-import pool from "../../config/db.js";
+import pool from "../../../config/db.js";
 
 import type { ImageAnalysisResult } from "./types.js";
 

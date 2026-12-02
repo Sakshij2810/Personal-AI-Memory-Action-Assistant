@@ -4,12 +4,12 @@ import {
   hybridMemorySearch,
   type HybridMemorySearchInput,
   type HybridMemorySearchResult,
-} from "./memory-search.service.js";
+} from "../../rag/retrieval/hybrid/memory-search.service.js";
 
 import {
   extractQueryIntent,
   type QueryIntent,
-} from "./query-intent.service.js";
+} from "../nodes/query-intent.service.js";
 
 const RetrievalState = Annotation.Root({
   userId: Annotation<string>(),

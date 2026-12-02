@@ -2,7 +2,7 @@
 
 import pool from "../config/db.js";
 import imageAnalysisQueue from "../queues/analysis.queue.js";
-import { updateAnalysisStatus } from "../services/ai/analysis.repository.js";
+import { updateAnalysisStatus } from "../services/ai/image-analysis/analysis.repository.js";
 
 // -------------------------------------------------------------------------- Image Analysis queue / workers Helpers --------------------------------------------------------------------------
 

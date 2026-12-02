@@ -1,7 +1,7 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
-import pool from "../../config/db.js";
-import { hybridMemorySearch } from "./memory-search.service.js";
+import pool from "../../../../config/db.js";
+import { hybridMemorySearch } from "../../rag/retrieval/hybrid/memory-search.service.js";
 
 export function createMemoryTools(userId: string) {
   if (!userId) throw new Error("Authenticated userId is required.");

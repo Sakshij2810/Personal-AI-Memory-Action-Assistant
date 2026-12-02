@@ -1,7 +1,7 @@
-vi.mock("../services/ai/embedding.service.js", async (importOriginal) => {
+vi.mock("../services/ai/rag/embeddings/embedding.service.js", async (importOriginal) => {
   const actual =
     await importOriginal<
-      typeof import("../services/ai/embedding.service.js")
+      typeof import("../services/ai/rag/embeddings/embedding.service.js")
     >();
 
   return {
@@ -38,12 +38,12 @@ import { assertTestDatabase } from "./setup/test-db.js";
 import {
   generateTextEmbedding,
   generateImageEmbedding,
-} from "../services/ai/embedding.service.js";
+} from "../services/ai/rag/embeddings/embedding.service.js";
 
 import {
   createAnalysisRecord,
   updateAnalysisResult,
-} from "../services/ai/analysis.repository.js";
+} from "../services/ai/image-analysis/analysis.repository.js";
 
 import {
   embeddingWorker,

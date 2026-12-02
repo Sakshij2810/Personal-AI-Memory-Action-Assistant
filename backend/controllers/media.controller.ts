@@ -7,7 +7,7 @@ import path from "node:path";
 import { saveImageMetadata } from "../helpers/media.helper.js";
 import { enqueueMediaProcessingJobs } from "../helpers/thumbnail.helper.js";
 import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
-import { getAnalysisByMediaId } from "../services/ai/analysis.repository.js";
+import { getAnalysisByMediaId } from "../services/ai/image-analysis/analysis.repository.js";
 import { enqueueImageAnalysisJobs } from "../helpers/analysis.helper.js";
 import { enqueueFaceProcessingJobs } from "../helpers/face.helper.js";
 import { deleteFaceCropsForMedia } from "../services/faces/face-crop.service.js";

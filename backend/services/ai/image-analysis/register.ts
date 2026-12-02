@@ -1,4 +1,4 @@
-// backend/services/ai/register.ts
+// backend/services/ai/image-analysis/register.ts
 // This file has one responsibility: register the provider implementations when the application starts.
 import { geminiImageAnalysisProvider } from "./providers/gemini.provider.js";
 import { registerImageAnalysisProvider } from "./registry.js";

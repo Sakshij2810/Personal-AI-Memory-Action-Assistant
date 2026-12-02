@@ -12,7 +12,7 @@ import {
   listConversations,
   getConversationMessages,
   conversationBelongsToUser,
-} from "../services/ai/memory-conversation.service.js";
+} from "../services/ai/conversations/memory-conversation.service.js";
 
 describe("Memory conversation user isolation", () => {
   beforeEach(() => {

@@ -13,8 +13,8 @@ import type { GenerateEmbeddingJobData } from "../queues/embedding.queue.js";
 import {
   generateImageEmbedding,
   generateTextEmbedding,
-} from "../services/ai/embedding.service.js";
-import { saveMemoryEmbedding } from "../services/ai/embedding.repository.js";
+} from "../services/ai/rag/embeddings/embedding.service.js";
+import { saveMemoryEmbedding } from "../services/ai/rag/vector-store/embedding.repository.js";
 import { recoverUnqueuedEmbeddingJobs } from "../helpers/embedding.helper.js";
 
 export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(

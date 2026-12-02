@@ -25,13 +25,13 @@ import { mediaStorageDir } from "../config/media-storage.js";
 import { env } from "../lib/env.js";
 
 // Mock only the AI service. The queue, worker and database remain real.
-vi.mock("../services/ai/ai.service.js", () => ({
+vi.mock("../services/ai/image-analysis/ai.service.js", () => ({
   aiService: {
     analyzeImage: vi.fn(),
   },
 }));
 
-import { aiService } from "../services/ai/ai.service.js";
+import { aiService } from "../services/ai/image-analysis/ai.service.js";
 
 import {
   analysisWorker,

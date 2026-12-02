@@ -1,11 +1,11 @@
 import express from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../services/ai/memory-retrieval.graph.js", () => ({
+vi.mock("../services/ai/orchestration/graphs/memory-retrieval.graph.js", () => ({
   retrieveMemoriesWithGraph: vi.fn(),
 }));
 
-import { retrieveMemoriesWithGraph } from "../services/ai/memory-retrieval.graph.js";
+import { retrieveMemoriesWithGraph } from "../services/ai/orchestration/graphs/memory-retrieval.graph.js";
 import { searchMemories } from "../controllers/memory.controller.js";
 
 const app = express();

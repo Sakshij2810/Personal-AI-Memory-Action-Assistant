@@ -1,13 +1,13 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
-import { createMemoryTools } from "./memory-tools.service.js";
+import { createMemoryTools } from "../../tools/memory/memory-tools.service.js";
 
-import { env } from "../../lib/env.js";
-import { retrieveMemoriesWithGraph } from "./memory-retrieval.graph.js";
+import { env } from "../../../../lib/env.js";
+import { retrieveMemoriesWithGraph } from "../../orchestration/graphs/memory-retrieval.graph.js";
 import type {
   HybridMemorySearchInput,
   HybridMemorySearchResult,
-} from "./memory-search.service.js";
+} from "../retrieval/hybrid/memory-search.service.js";
 
 const AnswerSchema = z.object({
   answer: z.string(),
@@ -111,7 +111,9 @@ export async function answerMemoryQuestion(
     const selectedTool = memoryTools.find((item) => item.name === call.name);
     if (!selectedTool) continue;
 
-    const result = await (selectedTool.invoke as (input: any) => Promise<unknown>)(call.args);
+    const result = await (
+      selectedTool.invoke as (input: any) => Promise<unknown>
+    )(call.args);
     toolContext.push({
       name: call.name,
       result,

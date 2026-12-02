@@ -1,9 +1,9 @@
-import { env } from "../../../lib/env.js";
+import { env } from "../../lib/env.js";
 import {
   generateTextEmbedding,
   generateQueryEmbedding,
   generateImageEmbedding,
-} from "./../embedding.service.js";
+} from "../../services/ai/rag/embeddings/embedding.service.js";
 
 export type EvaluationProvider = "gemini" | "voyage" | "cohere";
 

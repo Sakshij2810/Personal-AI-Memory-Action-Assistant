@@ -1,22 +1,15 @@
 import type { Request, Response } from "express";
-import { retrieveMemoriesWithGraph } from "../services/ai/memory-retrieval.graph.js";
-import { answerMemoryQuestion } from "../services/ai/memory-answer.service.js";
+import { retrieveMemoriesWithGraph } from "../services/ai/orchestration/graphs/memory-retrieval.graph.js";
+import { answerMemoryQuestion } from "../services/ai/rag/generation/memory-answer.service.js";
 import {
   saveConversationTurn,
   getConversationMessages,
   conversationBelongsToUser,
-} from "../services/ai/memory-conversation.service.js";
+} from "../services/ai/conversations/memory-conversation.service.js";
 
 function validateInput(body: any) {
-  const {
-    query,
-    limit,
-    minSimilarity,
-    fromDate,
-    toDate,
-    mimeType,
-    filename,
-  } = body ?? {};
+  const { query, limit, minSimilarity, fromDate, toDate, mimeType, filename } =
+    body ?? {};
 
   if (typeof query !== "string" || !query.trim()) {
     return { error: "A non-empty query is required." };
@@ -121,7 +114,9 @@ export const answerMemory = async (req: Request, res: Response) => {
 
     const validation = validateInput(req.body);
     if (validation.error) {
-      return res.status(400).json({ success: false, message: validation.error });
+      return res
+        .status(400)
+        .json({ success: false, message: validation.error });
     }
 
     const conversationId = req.body?.conversationId ?? null;
@@ -129,16 +124,22 @@ export const answerMemory = async (req: Request, res: Response) => {
     if (
       conversationId !== null &&
       (typeof conversationId !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conversationId))
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          conversationId,
+        ))
     ) {
-      return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid conversation ID." });
     }
 
     if (
       conversationId &&
       !(await conversationBelongsToUser(userId, conversationId))
     ) {
-      return res.status(404).json({ success: false, message: "Conversation not found." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Conversation not found." });
     }
 
     const history = conversationId
@@ -148,7 +149,10 @@ export const answerMemory = async (req: Request, res: Response) => {
     const result = await answerMemoryQuestion({
       userId,
       ...validation.input!,
-      conversationHistory: history.map(({ role, content }) => ({ role, content })),
+      conversationHistory: history.map(({ role, content }) => ({
+        role,
+        content,
+      })),
     });
 
     const savedConversationId = await saveConversationTurn(

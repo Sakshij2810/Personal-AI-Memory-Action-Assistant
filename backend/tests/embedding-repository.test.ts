@@ -14,14 +14,14 @@ import { assertTestDatabase } from "./setup/test-db.js";
 import {
   createAnalysisRecord,
   updateAnalysisResult,
-} from "../services/ai/analysis.repository.js";
+} from "../services/ai/image-analysis/analysis.repository.js";
 import {
   saveMemoryEmbedding,
   findMediaNeedingEmbeddings,
   searchMemoriesByVector,
   searchMemoriesByKeyword,
   searchMemoriesByMetadata,
-} from "../services/ai/embedding.repository.js";
+} from "../services/ai/rag/vector-store/embedding.repository.js";
 
 describe("Memory embedding repository integration tests", () => {
   let userId: string;

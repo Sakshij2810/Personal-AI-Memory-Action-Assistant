@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   reciprocalRankFusion,
   type HybridMemorySearchResult,
-} from "../services/ai/memory-search.service.js";
-import { rerankMemories } from "../services/ai/memory-reranker.service.js";
+} from "../services/ai/rag/retrieval/hybrid/memory-search.service.js";
+import { rerankMemories } from "../services/ai/rag/reranking/memory-reranker.service.js";
 import type {
   SemanticSearchResult,
   KeywordSearchResult,
   StructuredSearchResult,
-} from "../services/ai/embedding.repository.js";
+} from "../services/ai/rag/vector-store/embedding.repository.js";
 import { retrievalEvaluationDataset } from "./fixtures/memory-retrieval-dataset.js";
 
 const date = (day: number) =>

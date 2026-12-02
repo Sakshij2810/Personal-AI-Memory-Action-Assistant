@@ -1,14 +1,14 @@
 import pool from "../config/db.js";
-import { generateQueryEmbedding } from "../services/ai/embedding.service.js";
+import { generateQueryEmbedding } from "../services/ai/rag/embeddings/embedding.service.js";
 import {
   searchMemoriesByVector,
   searchMemoriesByKeyword,
-} from "../services/ai/embedding.repository.js";
+} from "../services/ai/rag/vector-store/embedding.repository.js";
 import {
   reciprocalRankFusion,
   type HybridMemorySearchResult,
-} from "../services/ai/memory-search.service.js";
-import { rerankMemories } from "../services/ai/memory-reranker.service.js";
+} from "../services/ai/rag/retrieval/hybrid/memory-search.service.js";
+import { rerankMemories } from "../services/ai/rag/reranking/memory-reranker.service.js";
 import { retrievalEvaluationDataset } from "../tests/fixtures/memory-retrieval-dataset.js";
 
 const K = 5;
