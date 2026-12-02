@@ -43,7 +43,6 @@ import {
   type KeywordSearchResult,
   type StructuredSearchResult,
 } from "./embedding.repository.js";
-import { rerankMemories } from "./memory-reranker.service.js";
 
 export interface HybridMemorySearchResult {
   mediaId: string;
@@ -184,5 +183,5 @@ export async function hybridMemorySearch(
     structuredResults,
   );
 
-  return rerankMemories(fusedResults).slice(0, limit);
+  return fusedResults.slice(0, limit);
 }

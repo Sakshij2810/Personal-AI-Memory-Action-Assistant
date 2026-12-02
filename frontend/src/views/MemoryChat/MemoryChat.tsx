@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   FiAlertCircle,
   FiArrowUp,
@@ -9,7 +9,13 @@ import {
   FiUser,
 } from "react-icons/fi";
 import { toast } from "sonner";
-import { askMemoryQuestion, type MemoryEvidence } from "../../apis/memory.api";
+import {
+  askMemoryQuestion,
+  getMemoryConversations,
+  getMemoryConversationMessages,
+  type MemoryEvidence,
+  type SavedConversation,
+} from "../../apis/memory.api";
 
 interface ChatMessage {
   id: string;
@@ -85,6 +91,43 @@ export default function MemoryChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<SavedConversation[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+
+  const refreshConversations = async () => {
+    try {
+      setConversations(await getMemoryConversations());
+    } catch (error) {
+      console.error("Unable to load conversations:", error);
+    }
+  };
+
+  useEffect(() => {
+    void refreshConversations();
+  }, []);
+
+  const openConversation = async (id: string) => {
+    if (!id || isLoading || isLoadingHistory) return;
+    setIsLoadingHistory(true);
+    try {
+      const history = await getMemoryConversationMessages(id);
+      setMessages(history.map((message) => ({
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        evidence: message.evidence ?? [],
+        uncertainty: message.uncertainty,
+      })));
+      setConversationId(id);
+      setQuestion("");
+    } catch (error) {
+      console.error("Unable to load conversation:", error);
+      toast.error("Unable to load this conversation.");
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -104,8 +147,9 @@ export default function MemoryChat() {
     setIsLoading(true);
 
     try {
-      const response = await askMemoryQuestion(query);
+      const response = await askMemoryQuestion(query, conversationId);
 
+      setConversationId(response.conversationId);
       setMessages((current) => [
         ...current,
         {
@@ -116,6 +160,7 @@ export default function MemoryChat() {
           uncertainty: response.uncertainty,
         },
       ]);
+      await refreshConversations();
     } catch (error) {
       console.error("Memory chat request failed:", error);
       toast.error("Unable to get an answer. Please try again.");
@@ -128,6 +173,7 @@ export default function MemoryChat() {
     if (isLoading) return;
     setMessages([]);
     setQuestion("");
+    setConversationId(null);
   };
 
   return (
@@ -146,6 +192,23 @@ export default function MemoryChat() {
           </div>
         </div>
 
+        <div className="flex items-center gap-2">
+        <select
+          value={conversationId ?? ""}
+          onChange={(event) => {
+            if (event.target.value) void openConversation(event.target.value);
+          }}
+          disabled={isLoading || isLoadingHistory || conversations.length === 0}
+          className="max-w-44 rounded-lg border border-black/10 bg-white px-3 py-2 text-xs text-gray-700 outline-none disabled:opacity-50"
+          aria-label="Load previous conversation"
+        >
+          <option value="">Recent conversations</option>
+          {conversations.map((conversation) => (
+            <option key={conversation.id} value={conversation.id}>
+              {conversation.title}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           onClick={startNewChat}
@@ -155,6 +218,7 @@ export default function MemoryChat() {
           <FiPlus size={14} />
           New chat
         </button>
+        </div>
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -276,13 +340,13 @@ export default function MemoryChat() {
             }}
             placeholder="Ask anything about your memories..."
             rows={1}
-            disabled={isLoading}
+            disabled={isLoading || isLoadingHistory}
             className="max-h-32 min-h-10 flex-1 resize-y bg-transparent px-3 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 disabled:opacity-50"
           />
 
           <button
             type="submit"
-            disabled={!question.trim() || isLoading}
+            disabled={!question.trim() || isLoading || isLoadingHistory}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300"
             aria-label="Send message"
           >

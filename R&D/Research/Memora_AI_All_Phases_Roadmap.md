@@ -483,22 +483,22 @@ PostgreSQL, pgvector, PostgreSQL full-text search, an embedding model, Gemini or
 
 - [x] Define the searchable memory data model.
 - [x] Design embedding and indexing tables with source references.
-- [ ] Select and evaluate suitable text and image-text embedding models.
+- [x] Select and evaluate suitable text and image-text embedding models.
 - [x] Implement the embedding generation pipeline.
 - [x] Implement pgvector storage and indexing.
 - [x] Implement structured SQL retrieval.
 - [x] Implement keyword retrieval.
 - [x] Implement semantic vector retrieval.
 - [x] Implement hybrid retrieval and result merging.
-- [ ] Evaluate reranking strategies.
-- [ ] Integrate LangChain for appropriate model and retrieval components.
-- [ ] Implement structured query-intent extraction.
-- [ ] Build the LangGraph retrieval workflow.
-- [ ] Implement typed application tools and function calling.
-- [ ] Build the RAG answer-generation pipeline.
-- [ ] Add evidence references and uncertainty handling.
-- [ ] Build the conversational chat interface.
-- [ ] Implement conversation persistence and follow-up context.
+- [x] Evaluate reranking strategies.
+- [x] Integrate LangChain for appropriate model and retrieval components.
+- [x] Implement structured query-intent extraction.
+- [x] Build the LangGraph retrieval workflow.
+- [x] Implement typed application tools and function calling.
+- [x] Build the RAG answer-generation pipeline.
+- [x] Add evidence references and uncertainty handling.
+- [x] Build the conversational chat interface.
+- [x] Implement conversation persistence and follow-up context.
 - [x] Test semantic searches with realistic and varied user queries.
 - [x] Test cross-user data isolation.
 - [x] Create a small retrieval evaluation dataset.
