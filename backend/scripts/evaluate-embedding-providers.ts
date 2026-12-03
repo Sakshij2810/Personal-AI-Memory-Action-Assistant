@@ -2,7 +2,7 @@ import pool from "../config/db.js";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { env } from "../lib/env.js";
+import { mediaStorageDir } from "../config/media-storage.js";
 import {
   generateEvaluationTextEmbedding,
   generateEvaluationQueryEmbedding,
@@ -152,9 +152,7 @@ async function main() {
     throw new Error("Evaluation dataset must belong to exactly one user.");
   }
 
-  const storageRoot = path.resolve(
-    env.MEDIA_STORAGE_DIR || "UploadMediaLocalStorage",
-  );
+  const storageRoot = mediaStorageDir;
 
   const mediaFiles = media.map((item) => {
     const filePath = path.resolve(storageRoot, item.storage_key);

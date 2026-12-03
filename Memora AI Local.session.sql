@@ -1,0 +1,1 @@
+SELECT * FROM memory_conversation_messages;

@@ -1,6 +1,7 @@
 import pool from "../config/db.js";
 import fs from "node:fs";
 import path from "node:path";
+import { mediaStorageDir } from "../config/media-storage.js";
 
 async function main() {
   try {
@@ -16,11 +17,7 @@ async function main() {
     `);
 
     const rows = result.rows.map((media) => {
-      const filePath = path.resolve(
-        process.cwd(),
-        "UploadMediaLocalStorage",
-        media.storage_key,
-      );
+      const filePath = path.resolve(mediaStorageDir, media.storage_key);
 
       const exists = fs.existsSync(filePath);
 

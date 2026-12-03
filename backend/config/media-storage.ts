@@ -14,15 +14,15 @@ const resolveStoragePath = (
 
 export const mediaStorageDir = resolveStoragePath(
   "MEDIA_STORAGE_DIR",
-  "UploadMediaLocalStorage",
+  "localDB/UploadMediaLocalStorage",
 );
 
 export const mediaThumbnailDir = resolveStoragePath(
   "MEDIA_THUMBNAIL_DIR",
-  "UploadMediaThumbnails",
+  "localDB/UploadMediaThumbnails",
 );
 
 export const faceCropStorageDir = path.resolve(
   process.cwd(),
-  "UploadFaceCrops",
+  "localDB/UploadFaceCrops",
 );

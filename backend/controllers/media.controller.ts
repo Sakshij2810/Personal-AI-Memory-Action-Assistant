@@ -694,7 +694,7 @@ export const getImageAnalysis = async (req: Request, res: Response) => {
 
 /*
 1. process.cwd() -> /Users/sakshi/Desktop/Personal-AI-Memory-Action-Assistant/backend (It returns the current working directory of your Node.js process.)
-2. path.resolve()  -> /Users/sakshi/Desktop/Personal-AI-Memory-Action-Assistant/backend/UploadMediaLocalStorage (converts path segments into an absolute path.)
+2. path.resolve()  -> /Users/sakshi/Desktop/Personal-AI-Memory-Action-Assistant/backend/localDB/UploadMediaLocalStorage (converts path segments into an absolute path.)
 3. path.sep -> (path.sep helps distinguish the storage folder from similarly named folders.) Adding path.sep ensures the path must be inside the actual directory, not merely share its name prefix.
 4. fs.unlink() -> Node.js filesystem function that deletes a file. (Node.js deletes photo1.jpg from your local filesystem.)
 */

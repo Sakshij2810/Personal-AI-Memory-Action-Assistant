@@ -5,12 +5,12 @@ const resizeImage = async () => {
   try {
     const originalPath = path.resolve(
       process.cwd(),
-      "UploadMediaLocalStorage/a37c79ec-250e-43f1-882a-46d2efca6cb6.png",
+      "localDB/UploadMediaLocalStorage/a37c79ec-250e-43f1-882a-46d2efca6cb6.png",
     );
 
     const thumbnailPath = path.resolve(
       process.cwd(),
-      "UploadMediaThumbnails/a37c79ec-250e-43f1-882a-46d2efca6cb6.webp",
+      "localDB/UploadMediaThumbnails/a37c79ec-250e-43f1-882a-46d2efca6cb6.webp",
     );
 
     const result = await sharp(originalPath)

@@ -1,6 +1,7 @@
 import pool from "../config/db.js";
 import fs from "node:fs";
 import path from "node:path";
+import { mediaStorageDir } from "../config/media-storage.js";
 
 import {
   generateEvaluationTextEmbedding,
@@ -31,11 +32,7 @@ async function main() {
     }
 
     const media = result.rows[0];
-    const imagePath = path.resolve(
-      process.cwd(),
-      "UploadMediaLocalStorage",
-      media.storage_key,
-    );
+    const imagePath = path.resolve(mediaStorageDir, media.storage_key);
 
     const image = fs.readFileSync(imagePath);
 

@@ -55,7 +55,7 @@ const storage = multer.diskStorage({
 Why use UUID filenames?
 Instead of saving a file as wedding-photo.jpg, we save it with a random name, such as: 
 
-UploadMediaLocalStorage/
+localDB/UploadMediaLocalStorage/
 ├── 2d1c...a81.jpg
 ├── 7f3b...c92.png
 └── 9a4e...b11.webp

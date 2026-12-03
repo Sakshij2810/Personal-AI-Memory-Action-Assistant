@@ -6,7 +6,7 @@ const inspectImage = async () => {
     // Path to an existing uploaded image.
     const imagePath = path.resolve(
       process.cwd(),
-      "UploadMediaLocalStorage/a37c79ec-250e-43f1-882a-46d2efca6cb6.png",
+      "localDB/UploadMediaLocalStorage/a37c79ec-250e-43f1-882a-46d2efca6cb6.png",
     );
 
     // Create a Sharp instance and read image metadata.
