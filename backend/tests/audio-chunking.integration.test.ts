@@ -86,15 +86,33 @@ describe("Audio chunking FFmpeg integration", () => {
         chunkPaths.push(chunkPath);
         chunkDurations.push(probeDuration(chunkPath));
 
+        const chunkIndex = chunkPaths.length - 1;
+
         return {
           transcript: "test",
-          words: [
-            {
-              text: "test",
-              startSeconds: 0.1,
-              endSeconds: 0.4,
-            },
-          ],
+          words: chunkIndex === 0
+            ? [
+                {
+                  text: "boundary",
+                  startSeconds: 1679.2,
+                  endSeconds: 1679.6,
+                  speaker: "spk:0",
+                },
+              ]
+            : [
+                {
+                  text: "boundary",
+                  startSeconds: 0.2,
+                  endSeconds: 0.6,
+                  speaker: "spk:0",
+                },
+                {
+                  text: "continues",
+                  startSeconds: 0.7,
+                  endSeconds: 1,
+                  speaker: "spk:0",
+                },
+              ],
         };
       },
     );
@@ -112,8 +130,14 @@ describe("Audio chunking FFmpeg integration", () => {
     expect(chunkDurations[1]).toBeLessThanOrEqual(2.2);
 
     expect(words).toHaveLength(2);
-    expect(words[0].startSeconds).toBeCloseTo(0.1, 1);
-    expect(words[1].startSeconds).toBeCloseTo(1679.1, 1);
+    expect(words.map((word) => word.text)).toEqual([
+      "boundary",
+      "continues",
+    ]);
+    expect(words[0].startSeconds).toBeCloseTo(1679.2, 1);
+    expect(words[0].speaker).toBe("chunk:0:spk:0");
+    expect(words[1].startSeconds).toBeCloseTo(1679.7, 1);
+    expect(words[1].speaker).toBe("chunk:1:spk:0");
 
     const temporaryDirectory = path.dirname(chunkPaths[0]);
 

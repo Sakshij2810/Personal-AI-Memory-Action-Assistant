@@ -65,6 +65,7 @@ export const recoverUnqueuedImageAnalysisJobs = async () => {
     WHERE
       media.status = 'uploaded'
       AND analysis.id IS NULL
+      AND media.mime_type IN ('image/jpeg', 'image/png', 'image/webp')
     ORDER BY media.uploaded_at ASC
     `,
   );
@@ -159,6 +160,7 @@ export const recoverStuckImageAnalysisJobs = async () => {
     WHERE
       analysis.status = 'processing'
       AND media.status = 'uploaded'
+      AND media.mime_type IN ('image/jpeg', 'image/png', 'image/webp')
       AND analysis.analysis_started_at < NOW() - INTERVAL '5 minutes'
     ORDER BY analysis.analysis_started_at ASC
     `,

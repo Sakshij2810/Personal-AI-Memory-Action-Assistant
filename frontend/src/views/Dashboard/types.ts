@@ -8,6 +8,7 @@ import {
   FiGitBranch,
   FiCheckSquare,
   FiMic,
+  FiFilm,
 } from "react-icons/fi";
 
 import { REACT_APP_NAV_ROUTES } from "../../Router/AppNavigation";
@@ -74,6 +75,12 @@ export const STORAGE_ITEMS = [
     icon: FiImage,
     label: "Image Gallery",
     path: REACT_APP_NAV_ROUTES.image_gallery,
+    comingSoon: false,
+  },
+  {
+    icon: FiFilm,
+    label: "Audio & Video",
+    path: REACT_APP_NAV_ROUTES.audio_video_library,
     comingSoon: false,
   },
 ] as const;

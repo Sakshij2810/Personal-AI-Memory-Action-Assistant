@@ -4,6 +4,7 @@ export interface AudioTranscriptSegmentInput {
   startSeconds: number;
   endSeconds: number;
   text: string;
+  speaker?: string;
 }
 
 export interface PersistAudioTranscriptInput {
@@ -27,7 +28,9 @@ export async function persistAudioTranscript(
       !Number.isFinite(segment.endSeconds) ||
       segment.startSeconds < 0 ||
       segment.endSeconds <= segment.startSeconds ||
-      !segment.text.trim()
+      !segment.text.trim() ||
+      (segment.speaker !== undefined &&
+        (typeof segment.speaker !== "string" || !segment.speaker.trim()))
     ) {
       throw new Error("Invalid audio transcript segment.");
     }
@@ -91,9 +94,10 @@ export async function persistAudioTranscript(
           segment_index,
           start_seconds,
           end_seconds,
-          transcript_text
+          transcript_text,
+          speaker_label
         )
-        VALUES ($1, $2, $3, $4, $5, $6)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
         `,
         [
           mediaId,
@@ -102,6 +106,7 @@ export async function persistAudioTranscript(
           segment.startSeconds,
           segment.endSeconds,
           segment.text.trim(),
+          segment.speaker?.trim() ?? null,
         ],
       );
     }

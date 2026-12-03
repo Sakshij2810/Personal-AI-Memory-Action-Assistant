@@ -20,6 +20,7 @@ import PersonGallery from "./views/People/PersonGallery";
 import PeopleDirectory from "./views/People/PeopleDirectory";
 import MemoryChat from "./views/MemoryChat/MemoryChat";
 import DocumentIntelligence from "./views/DocumentIntelligence/DocumentIntelligence";
+import MediaLibrary from "./views/MediaLibrary/MediaLibrary";
 
 // ---------------------------- PersonGallery Route ----------------------------
 function PersonGalleryRoute() {
@@ -109,6 +110,11 @@ function App() {
           <Route
             path={REACT_APP_NAV_ROUTES.image_gallery}
             element={<ImageGallery />}
+          />
+          {/* ------------------- Audio & Video Memory ------------------- */}
+          <Route
+            path={REACT_APP_NAV_ROUTES.audio_video_library}
+            element={<MediaLibrary />}
           />
           {/* ------------------- People Recognition ------------------- */}
           <Route

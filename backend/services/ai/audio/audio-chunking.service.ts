@@ -207,8 +207,14 @@ export async function transcribeAudioWithChunks(
 
       const result = await transcribeAudio(chunkPath, CHUNK_MIME_TYPE);
 
+      // Gemini speaker IDs are local to each transcription request.
+      // Namespace them so equal IDs across chunks are never treated as
+      // the same person without cross-chunk identity reconciliation.
       const adjustedWords = result.words.map((word) => ({
         ...word,
+        ...(word.speaker
+          ? { speaker: `chunk:${chunkIndex}:${word.speaker}` }
+          : {}),
         startSeconds: word.startSeconds + range.extractionStartSeconds,
         endSeconds: word.endSeconds + range.extractionStartSeconds,
       }));

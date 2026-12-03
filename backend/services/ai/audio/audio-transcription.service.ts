@@ -151,6 +151,7 @@ export async function transcribeAudio(
         transcription_config: {
           mode: {
             type: "verbatim",
+            diarization_mode: "speaker",
             timestamp_granularities: ["word"],
           },
         },

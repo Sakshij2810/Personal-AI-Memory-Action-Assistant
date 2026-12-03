@@ -21,6 +21,25 @@ describe("Audio transcript segmentation", () => {
     expect(result[1].transcriptText).toBe("How are you?");
   });
 
+  it("splits segments when the speaker changes and preserves labels", () => {
+    const result = segmentTranscribedWords([
+      { text: "Hello", startSeconds: 0.1, endSeconds: 0.4, speaker: "speaker_1" },
+      { text: "there.", startSeconds: 0.5, endSeconds: 0.9, speaker: "speaker_1" },
+      { text: "Hi", startSeconds: 1.0, endSeconds: 1.2, speaker: "speaker_2" },
+      { text: "everyone.", startSeconds: 1.3, endSeconds: 1.8, speaker: "speaker_2" },
+    ], 10);
+
+    expect(result).toHaveLength(2);
+    expect(result.map((segment) => segment.transcriptText)).toEqual([
+      "Hello there.",
+      "Hi everyone.",
+    ]);
+    expect(result.map((segment) => segment.speaker)).toEqual([
+      "speaker_1",
+      "speaker_2",
+    ]);
+  });
+
   it("preserves zero-duration words inside a sentence", () => {
     const result = segmentTranscribedWords([
       { text: "This", startSeconds: 0.1, endSeconds: 0.3 },

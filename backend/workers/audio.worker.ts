@@ -98,6 +98,7 @@ export const audioWorker = new Worker<ProcessAudioJobData>(
           startSeconds: segment.startSeconds,
           endSeconds: segment.endSeconds,
           text: segment.transcriptText,
+          ...(segment.speaker ? { speaker: segment.speaker } : {}),
         })),
       });
 

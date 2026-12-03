@@ -126,6 +126,33 @@ describe("Audio chunking service", () => {
     ]);
   });
 
+  it("preserves the earlier chunk speaker label for duplicate overlap words", () => {
+    const existing: TranscribedWord[] = [{
+      text: "meeting",
+      startSeconds: 1679.2,
+      endSeconds: 1679.6,
+      speaker: "chunk:0:spk:0",
+    }];
+
+    const incoming: TranscribedWord[] = [{
+      text: "meeting",
+      startSeconds: 1679.2,
+      endSeconds: 1679.6,
+      speaker: "chunk:1:spk:0",
+    }, {
+      text: "continues",
+      startSeconds: 1680.1,
+      endSeconds: 1680.4,
+      speaker: "chunk:1:spk:0",
+    }];
+
+    const merged = mergeChunkWords(existing, incoming, 1680);
+
+    expect(merged).toHaveLength(2);
+    expect(merged[0].speaker).toBe("chunk:0:spk:0");
+    expect(merged[1].speaker).toBe("chunk:1:spk:0");
+  });
+
   it("preserves words with different text at the chunk boundary", () => {
     const merged = mergeChunkWords(
       [word("meeting", 1679.7, 1680)],

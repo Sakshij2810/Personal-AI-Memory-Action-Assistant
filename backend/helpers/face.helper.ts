@@ -59,6 +59,7 @@ export const recoverUnqueuedFaceProcessingJobs = async () => {
     SELECT id, user_id
     FROM media_files
     WHERE status = 'uploaded'
+      AND mime_type IN ('image/jpeg', 'image/png', 'image/webp')
       AND face_processing_status = 'pending'
     ORDER BY uploaded_at ASC
     LIMIT 100
@@ -87,7 +88,8 @@ export const recoverStuckFaceProcessingJobs = async () => {
     `
     SELECT id, user_id
     FROM media_files
-    WHERE face_processing_status = 'processing'
+    WHERE mime_type IN ('image/jpeg', 'image/png', 'image/webp')
+      AND face_processing_status = 'processing'
       AND face_processing_started_at < NOW() - INTERVAL '5 minutes'
     ORDER BY face_processing_started_at ASC
     LIMIT 100

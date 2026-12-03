@@ -107,7 +107,8 @@ export function createMemoryTools(userId: string) {
             segment_index AS "segmentIndex",
             start_seconds AS "startSeconds",
             end_seconds AS "endSeconds",
-            transcript_text AS transcript
+            transcript_text AS transcript,
+            speaker_label AS speaker
           FROM audio_transcript_segments
           WHERE media_file_id = $1 AND user_id = $2
           ORDER BY segment_index ASC

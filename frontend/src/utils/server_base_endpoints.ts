@@ -8,6 +8,11 @@ export const server_base_endpoints = {
     upload_single_img: "/api/v1/media/upload/single",
     upload_multiple_img: "/api/v1/media/upload/multiple",
     get_all_images: "/api/v1/media",
+    get_audio_video: "/api/v1/media/audio-video",
+    get_audio_video_details: (id: string) => `/api/v1/media/${id}/audio-video`,
+    stream_audio_video: (id: string) => `/api/v1/media/${id}/stream`,
+    video_scene_frame: (id: string, sceneId: string) =>
+      `/api/v1/media/${id}/frames/${sceneId}`,
     delete_img: (id: string) => `/api/v1/media/${id}`,
     get_analysis: (id: string) => `/api/v1/media/${id}/analysis`,
     upload_documents: "/api/v1/media/upload/documents",

@@ -136,7 +136,7 @@ describe("Audio transcription service", () => {
     ]);
   });
 
-  it("preserves speaker information when provided", async () => {
+  it("requests speaker diarization and preserves multiple speaker labels", async () => {
     mocks.create.mockResolvedValue(
       createResponse([
         {
@@ -145,12 +145,35 @@ describe("Audio transcription service", () => {
           end_offset: "0.5s",
           speaker: "speaker_1",
         },
-      ]),
+        {
+          text: "Hi",
+          start_offset: "0.6s",
+          end_offset: "0.9s",
+          speaker: "speaker_2",
+        },
+      ], "Hello Hi"),
     );
 
     const result = await transcribeAudio(audioPath, "audio/wav");
 
-    expect(result.words[0].speaker).toBe("speaker_1");
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        generation_config: {
+          transcription_config: {
+            mode: {
+              type: "verbatim",
+              diarization_mode: "speaker",
+              timestamp_granularities: ["word"],
+            },
+          },
+        },
+      }),
+    );
+
+    expect(result.words.map((word) => word.speaker)).toEqual([
+      "speaker_1",
+      "speaker_2",
+    ]);
   });
 
   it("rejects a missing audio file", async () => {

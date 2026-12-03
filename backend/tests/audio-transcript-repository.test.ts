@@ -84,11 +84,13 @@ describe("Audio transcript repository integration tests", () => {
       startSeconds: 0,
       endSeconds: 4.25,
       text: "Hello, this is a test recording.",
+      speaker: "speaker_1",
     },
     {
       startSeconds: 4.25,
       endSeconds: 9.75,
       text: "The meeting is scheduled for Friday.",
+      speaker: "speaker_2",
     },
   ];
 
@@ -105,7 +107,7 @@ describe("Audio transcript repository integration tests", () => {
 
     const result = await pool.query(
       `
-      SELECT segment_index, start_seconds, end_seconds, transcript_text
+      SELECT segment_index, start_seconds, end_seconds, transcript_text, speaker_label
       FROM audio_transcript_segments
       WHERE media_file_id = $1 AND user_id = $2
       ORDER BY segment_index
@@ -117,10 +119,12 @@ describe("Audio transcript repository integration tests", () => {
     expect(result.rows[0]).toMatchObject({
       segment_index: 0,
       transcript_text: sampleSegments[0].text,
+      speaker_label: "speaker_1",
     });
     expect(Number(result.rows[0].start_seconds)).toBe(0);
     expect(Number(result.rows[0].end_seconds)).toBe(4.25);
     expect(result.rows[1].transcript_text).toBe(sampleSegments[1].text);
+    expect(result.rows[1].speaker_label).toBe("speaker_2");
 
     const media = await pool.query(
       `

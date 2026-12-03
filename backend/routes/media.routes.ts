@@ -1,4 +1,10 @@
 import express from "express";
+import {
+  getAudioVideoLibrary,
+  getAudioVideoDetails,
+  streamAudioVideo,
+  getVideoSceneFrame,
+} from "../controllers/audio-video.controller.js";
 
 import {
   deleteImage,
@@ -57,6 +63,12 @@ mediaRouter.post(
   validateVideoUpload,
   uploadVideoMedia,
 );
+
+// Audio/video library, details, playback and scene frames
+mediaRouter.get("/audio-video", getAudioVideoLibrary);
+mediaRouter.get("/:id/audio-video", getAudioVideoDetails);
+mediaRouter.get("/:id/stream", streamAudioVideo);
+mediaRouter.get("/:id/frames/:sceneId", getVideoSceneFrame);
 
 // Document review endpoints
 mediaRouter.get("/documents", getUserDocuments);

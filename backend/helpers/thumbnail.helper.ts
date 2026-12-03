@@ -35,7 +35,8 @@ export const recoverUnqueuedMediaJobs = async () => {
     `
     SELECT id, user_id, storage_key
     FROM media_files
-    WHERE processing_status = 'uploaded'
+    WHERE mime_type IN ('image/jpeg', 'image/png', 'image/webp')
+      AND processing_status = 'uploaded'
     ORDER BY uploaded_at ASC
     `,
   );
@@ -104,7 +105,8 @@ export const recoverStuckProcessingJobs = async () => {
     `
     SELECT id, user_id, storage_key
     FROM media_files
-    WHERE processing_status = 'processing'
+    WHERE mime_type IN ('image/jpeg', 'image/png', 'image/webp')
+      AND processing_status = 'processing'
       AND (
         processing_started_at IS NULL
         OR processing_started_at < NOW() - INTERVAL '5 minutes'

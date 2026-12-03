@@ -5,6 +5,7 @@ export interface AudioTranscriptSegment {
   startSeconds: number;
   endSeconds: number;
   transcriptText: string;
+  speaker?: string;
 }
 
 const SENTENCE_ENDING = /[.!?]["')\]]?$/;
@@ -74,9 +75,13 @@ export function segmentTranscribedWords(
       ? word.startSeconds - previous.endSeconds
       : 0;
 
+    const speakerChanged =
+      previous && previous.speaker !== word.speaker;
+
     const shouldSplit =
       previous &&
-      (SENTENCE_ENDING.test(previous.text.trim()) ||
+      (speakerChanged ||
+        SENTENCE_ENDING.test(previous.text.trim()) ||
         gap > maxGapSeconds);
 
     if (shouldSplit) {
@@ -113,6 +118,9 @@ export function segmentTranscribedWords(
       startSeconds: Number(startSeconds.toFixed(3)),
       endSeconds: Number(endSeconds.toFixed(3)),
       transcriptText,
+      ...(group[0].speaker
+        ? { speaker: group[0].speaker }
+        : {}),
     }];
   });
 }

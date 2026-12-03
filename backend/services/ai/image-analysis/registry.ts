@@ -8,8 +8,16 @@ export function registerImageAnalysisProvider(
   name: ProviderName,
   provider: ImageAnalysisProvider,
 ): void {
-  if (providers.has(name)) {
-    throw new Error(`Provider "${name}" is already registered.`);
+  const existingProvider = providers.get(name);
+
+  if (existingProvider) {
+    if (existingProvider === provider) {
+      return;
+    }
+
+    throw new Error(
+      `Provider "${name}" is already registered with a different implementation.`,
+    );
   }
 
   providers.set(name, provider);

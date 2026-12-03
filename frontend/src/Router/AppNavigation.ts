@@ -8,6 +8,7 @@ export const REACT_APP_NAV_ROUTES = {
 
   // User storage
   image_gallery: "/image_gallery",
+  audio_video_library: "/audio-video",
 
   // Memory Agents
   people_recognition: "/people-recognition",
