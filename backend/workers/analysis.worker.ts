@@ -53,6 +53,19 @@ export const analysisWorker = new Worker<AnalyzeImageJobData>(
     }
 
     const { storage_key, mime_type } = mediaResult.rows[0];
+    const allowedImageMimeTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedImageMimeTypes.includes(mime_type)) {
+      console.log(
+        `Skipping image analysis for ${mediaId}: unsupported MIME type ${mime_type}.`,
+      );
+      return {
+        success: true,
+        skipped: true,
+        reason: "unsupported_mime_type",
+        mediaId,
+      };
+    }
 
     // 3. Resolve and validate the original image path.
     const imagePath = path.resolve(mediaStorageDir, storage_key);

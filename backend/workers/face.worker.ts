@@ -141,7 +141,15 @@ export const faceWorker = new Worker<ProcessFaceJobData>(
     const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedMimeTypes.includes(mime_type)) {
-      throw new Error(`Unsupported image MIME type: ${mime_type}`);
+      console.log(
+        `Skipping face processing for ${mediaId}: unsupported MIME type ${mime_type}.`,
+      );
+      return {
+        success: true,
+        skipped: true,
+        reason: "unsupported_mime_type",
+        mediaId,
+      };
     }
 
     // 4. Resolve and validate original image path.

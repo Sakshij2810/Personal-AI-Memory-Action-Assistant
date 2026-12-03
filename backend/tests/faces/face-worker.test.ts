@@ -344,17 +344,25 @@ describe("Face worker tests", () => {
   });
 
   describe("input validation", () => {
-    it("rejects unsupported MIME types", async () => {
+    it("skips unsupported MIME types without retrying or changing status", async () => {
       mockExistingMedia({
-        mime_type: "application/pdf",
+        mime_type: "audio/mpeg",
       });
 
-      await expect(runProcessor()).rejects.toThrow(
-        "Unsupported image MIME type: application/pdf",
-      );
+      const result = await runProcessor();
+
+      expect(result).toEqual({
+        success: true,
+        skipped: true,
+        reason: "unsupported_mime_type",
+        mediaId: MEDIA_ID,
+      });
 
       expect(mocks.markFaceProcessingStarted).not.toHaveBeenCalled();
+      expect(mocks.markFaceProcessingFailed).not.toHaveBeenCalled();
       expect(mocks.readFile).not.toHaveBeenCalled();
+      expect(mocks.generateFaceCrops).not.toHaveBeenCalled();
+      expect(mocks.saveDetectedFaces).not.toHaveBeenCalled();
     });
 
     it("rejects unsafe storage paths", async () => {

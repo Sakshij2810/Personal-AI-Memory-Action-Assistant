@@ -28,7 +28,7 @@ export const mediaWorker = new Worker(
 
     const mediaResult = await pool.query(
       `
-  SELECT id
+  SELECT id, mime_type
   FROM media_files
   WHERE id = $1 AND user_id = $2
   `,
@@ -38,6 +38,21 @@ export const mediaWorker = new Worker(
     if (mediaResult.rowCount === 0) {
       console.log(`Media ${mediaId} was deleted. Skipping job.`);
       return { success: true, skipped: true, mediaId };
+    }
+
+    const { mime_type } = mediaResult.rows[0];
+    const allowedImageMimeTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedImageMimeTypes.includes(mime_type)) {
+      console.log(
+        `Skipping thumbnail processing for ${mediaId}: unsupported MIME type ${mime_type}.`,
+      );
+      return {
+        success: true,
+        skipped: true,
+        reason: "unsupported_mime_type",
+        mediaId,
+      };
     }
 
     console.log(`Processing media: ${mediaId}`);
