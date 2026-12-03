@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  retrieve: vi.fn(),
+  structuredInvoke: vi.fn(),
+  toolInvoke: vi.fn(),
+}));
+
+vi.mock("@langchain/google-genai", () => ({
+  ChatGoogleGenerativeAI: class {
+    withStructuredOutput() {
+      return { invoke: mocks.structuredInvoke };
+    }
+
+    bindTools() {
+      return { invoke: mocks.toolInvoke };
+    }
+  },
+}));
+
+vi.mock("../services/ai/orchestration/graphs/memory-retrieval.graph.js", () => ({
+  retrieveMemoriesWithGraph: mocks.retrieve,
+}));
+
+vi.mock("../services/ai/tools/memory/memory-tools.service.js", () => ({
+  createMemoryTools: vi.fn(() => []),
+}));
+
+import { answerMemoryQuestion } from "../services/ai/rag/generation/memory-answer.service.js";
+
+describe("answerMemoryQuestion conversation context", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    mocks.retrieve.mockResolvedValue([{
+      mediaId: "media-1",
+      filename: "trip.jpg",
+      mimeType: "image/jpeg",
+      uploadedAt: new Date("2026-01-01T00:00:00.000Z"),
+      description: "A travel photo",
+      labels: [],
+      score: 0.9,
+      sources: ["semantic"],
+      ranks: {},
+      documentMatches: [],
+      audioMatches: [{
+        segmentIndex: 2,
+        transcript: "We arrived at the beach.",
+        startSeconds: 42.5,
+        endSeconds: 47.2,
+        similarity: 0.91,
+      }],
+      videoMatches: [{
+        sceneIndex: 3,
+        description: "A view of the beach.",
+        startSeconds: 60,
+        endSeconds: 68,
+        frameStorageKey: "private/frame-3.jpg",
+        similarity: 0.88,
+      }],
+    }]);
+
+    mocks.toolInvoke.mockResolvedValue({ tool_calls: [] });
+    mocks.structuredInvoke.mockResolvedValue({
+      answer: "It was the second photo.",
+      citedMediaIds: ["media-1"],
+      uncertainty: "",
+    });
+  });
+
+  it("includes conversation history in retrieval while preserving the latest question for generation", async () => {
+    const result = await answerMemoryQuestion({
+      userId: "user-123",
+      query: "What about the second one?",
+      conversationHistory: [
+        { role: "user", content: "Show me my trip photos." },
+        { role: "assistant", content: "I found two travel photos." },
+      ],
+    });
+
+    expect(mocks.retrieve).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-123",
+      query: "user: Show me my trip photos.\nassistant: I found two travel photos.\nuser: What about the second one?",
+    }));
+
+    expect(mocks.structuredInvoke).toHaveBeenCalledWith(expect.arrayContaining([
+      expect.objectContaining({
+        role: "user",
+        content: expect.stringContaining('"question":"What about the second one?"'),
+      }),
+    ]));
+
+    expect(mocks.structuredInvoke).toHaveBeenCalledWith(expect.arrayContaining([
+      expect.objectContaining({
+        role: "user",
+        content: expect.stringContaining('"startSeconds":42.5'),
+      }),
+    ]));
+
+    expect(result.evidence[0]).toMatchObject({
+      audioMatches: [{
+        segmentIndex: 2,
+        transcript: "We arrived at the beach.",
+        startSeconds: 42.5,
+        endSeconds: 47.2,
+        similarity: 0.91,
+      }],
+      videoMatches: [{
+        sceneIndex: 3,
+        description: "A view of the beach.",
+        startSeconds: 60,
+        endSeconds: 68,
+        frameStorageKey: "private/frame-3.jpg",
+        similarity: 0.88,
+      }],
+    });
+
+    expect(result.answer).toBe("It was the second photo.");
+  });
+
+  it("uses the latest question directly when there is no conversation history", async () => {
+    await answerMemoryQuestion({
+      userId: "user-123",
+      query: "Find my travel photos",
+    });
+
+    expect(mocks.retrieve).toHaveBeenCalledWith(expect.objectContaining({
+      query: "Find my travel photos",
+    }));
+  });
+});

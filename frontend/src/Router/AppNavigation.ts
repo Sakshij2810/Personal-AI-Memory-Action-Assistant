@@ -19,8 +19,6 @@ export const REACT_APP_NAV_ROUTES = {
   album_creator: "/album-creator",
   memory_insights: "/memory-insights",
   task_assistant: "/task-assistant",
-  voice_assistant: "/voice-assistant",
-
   // Other
   billing: "/billing",
 };

@@ -160,6 +160,7 @@ export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(
       }
 
       const scenes = await pool.query<{
+        id: string;
         scene_index: number;
         start_seconds: string;
         end_seconds: string;
@@ -167,7 +168,7 @@ export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(
         frame_storage_key: string;
       }>(
         `
-        SELECT scene_index, start_seconds, end_seconds, description, frame_storage_key
+        SELECT id, scene_index, start_seconds, end_seconds, description, frame_storage_key
         FROM video_scenes
         WHERE media_file_id = $1 AND user_id = $2
         ORDER BY scene_index
@@ -191,6 +192,7 @@ export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(
           chunkIndex: scene.scene_index,
           content,
           sourceMetadata: {
+            sceneId: scene.id,
             sceneIndex: scene.scene_index,
             startSeconds: Number(scene.start_seconds),
             endSeconds: Number(scene.end_seconds),

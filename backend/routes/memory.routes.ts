@@ -1,3 +1,4 @@
+import { createVoiceSessionToken } from "../controllers/voice.controller.js";
 import express from "express";
 import {
   answerMemory,
@@ -17,5 +18,6 @@ memoryRouter.get(
 );
 memoryRouter.post("/search", searchMemories);
 memoryRouter.post("/ask", answerMemory);
+memoryRouter.post("/voice/token", createVoiceSessionToken);
 
 export default memoryRouter;

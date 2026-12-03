@@ -73,6 +73,7 @@ export interface HybridMemorySearchResult {
     similarity: number;
   }>;
   videoMatches: Array<{
+    sceneId: string;
     sceneIndex: number;
     description: string;
     startSeconds: number;
@@ -173,12 +174,14 @@ export function reciprocalRankFusion(
         const metadata = item.sourceMetadata ?? {};
 
         if (
+          typeof metadata.sceneId === "string" &&
           typeof metadata.sceneIndex === "number" &&
           typeof metadata.startSeconds === "number" &&
           typeof metadata.endSeconds === "number" &&
           item.content
         ) {
           result.videoMatches.push({
+            sceneId: metadata.sceneId,
             sceneIndex: metadata.sceneIndex,
             description: item.content,
             startSeconds: metadata.startSeconds,

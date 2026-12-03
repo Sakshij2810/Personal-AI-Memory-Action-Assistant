@@ -1,12 +1,17 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   FiAlertCircle,
   FiArrowUp,
   FiFileText,
+  FiFilm,
   FiImage,
+  FiMusic,
   FiMessageCircle,
+  FiMic,
+  FiMicOff,
   FiPlus,
+  FiRadio,
   FiUser,
 } from "react-icons/fi";
 import { toast } from "sonner";
@@ -16,6 +21,11 @@ import {
   getMemoryConversationMessages,
   type MemoryEvidence,
 } from "../../apis/memory.api";
+import { createVoiceSessionToken } from "../../apis/voice.api";
+import {
+  startGeminiLiveSession,
+  type VoiceStatus,
+} from "../../services/voice/gemini-live.client";
 
 interface ChatMessage {
   id: string;
@@ -31,12 +41,31 @@ const SUGGESTIONS = [
   "Find the image containing sunflowers",
   "Show me my screenshots",
 ];
-function EvidenceCard({ item }: { item: MemoryEvidence }) {
-  const isImage = item.mimeType.startsWith("image/");
-  const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-  const thumbnailUrl = `${backendUrl}/api/v1/media/${item.mediaId}/thumbnail`;
-  const originalUrl = `${backendUrl}/api/v1/media/${item.mediaId}/file`;
+function formatMediaTimestamp(seconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const remainingSeconds = safeSeconds % 60;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`
+    : `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+function EvidenceCard({ item }: { item: MemoryEvidence }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const backendUrl = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
+  const mediaBaseUrl = `${backendUrl}/api/v1/media/${item.mediaId}`;
+
+  const isImage = item.mimeType.startsWith("image/");
+  const isVideo = item.mimeType.startsWith("video/");
+  const isAudio = item.mimeType.startsWith("audio/");
+  const isPdf = item.mimeType === "application/pdf";
+
+  const thumbnailUrl = `${mediaBaseUrl}/thumbnail`;
+  const originalUrl = `${mediaBaseUrl}/file`;
+  const streamUrl = `${mediaBaseUrl}/stream`;
 
   return (
     <div className="overflow-hidden rounded-xl border border-black/10 bg-white">
@@ -60,9 +89,115 @@ function EvidenceCard({ item }: { item: MemoryEvidence }) {
         </a>
       )}
 
+      {isVideo && (
+        <video
+          ref={videoRef}
+          controls
+          preload="metadata"
+          crossOrigin="use-credentials"
+          className="max-h-80 w-full bg-black"
+          aria-label={item.filename}
+        >
+          <source src={streamUrl} type={item.mimeType} />
+          Your browser does not support video playback.
+        </video>
+      )}
+
+      {isVideo && (item.videoMatches?.length ?? 0) > 0 && (
+        <div className="space-y-2 border-t border-black/5 bg-gray-50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            Matching scenes
+          </p>
+          {item.videoMatches!.map((match) => (
+            <button
+              key={match.sceneId}
+              type="button"
+              onClick={() => {
+                if (!videoRef.current) return;
+                videoRef.current.currentTime = match.startSeconds;
+                void videoRef.current.play();
+              }}
+              className="flex w-full items-start gap-3 rounded-lg border border-black/5 bg-white p-2 text-left transition hover:border-black/20 hover:bg-gray-50"
+              title={`Play from ${formatMediaTimestamp(match.startSeconds)}`}
+            >
+              <img
+                src={`${mediaBaseUrl}/frames/${match.sceneId}`}
+                alt={`Video scene at ${formatMediaTimestamp(match.startSeconds)}`}
+                loading="lazy"
+                className="h-16 w-24 shrink-0 rounded-md bg-gray-200 object-cover"
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                }}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="mb-1 inline-block rounded-md bg-black px-2 py-1 text-[11px] font-semibold tabular-nums text-white">
+                  {formatMediaTimestamp(match.startSeconds)}
+                </span>
+                <span className="block text-xs leading-5 text-gray-700">{match.description}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {isAudio && (
+        <div className="bg-gray-50 px-3 py-4">
+          <audio
+            ref={audioRef}
+            controls
+            preload="metadata"
+            crossOrigin="use-credentials"
+            className="w-full"
+            aria-label={item.filename}
+          >
+            <source src={streamUrl} type={item.mimeType} />
+            Your browser does not support audio playback.
+          </audio>
+          {(item.audioMatches?.length ?? 0) > 0 && (
+            <div className="mt-3 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                Matching transcript segments
+              </p>
+              {item.audioMatches!.map((match) => (
+                <button
+                  key={`${match.segmentIndex}-${match.startSeconds}`}
+                  type="button"
+                  onClick={() => {
+                    if (!audioRef.current) return;
+                    audioRef.current.currentTime = match.startSeconds;
+                    void audioRef.current.play();
+                  }}
+                  className="flex w-full items-start gap-3 rounded-lg border border-black/5 bg-white p-2 text-left transition hover:border-black/20 hover:bg-gray-50"
+                  title={`Play from ${formatMediaTimestamp(match.startSeconds)}`}
+                >
+                  <span className="shrink-0 rounded-md bg-black px-2 py-1 text-[11px] font-semibold tabular-nums text-white">
+                    {formatMediaTimestamp(match.startSeconds)}
+                  </span>
+                  <span className="text-xs leading-5 text-gray-700">{match.transcript}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {isPdf && (
+        <div className="bg-gray-100">
+          <iframe
+            src={originalUrl}
+            title={`PDF preview: ${item.filename}`}
+            loading="lazy"
+            className="h-[420px] w-full border-0 bg-white"
+          />
+        </div>
+      )}
+
       <div className="flex items-start gap-2 p-3">
-        <div className="mt-0.5 rounded-lg bg-black/5 p-2">
-          {isImage ? <FiImage size={16} /> : <FiFileText size={16} />}
+        <div className="mt-0.5 rounded-lg bg-black/5 p-2 text-gray-700">
+          {isImage ? <FiImage size={16} /> :
+           isVideo ? <FiFilm size={16} /> :
+           isAudio ? <FiMusic size={16} /> :
+           <FiFileText size={16} />}
         </div>
 
         <div className="min-w-0 flex-1">
@@ -81,6 +216,15 @@ function EvidenceCard({ item }: { item: MemoryEvidence }) {
             {" · "}
             {item.sources.join(", ")}
           </p>
+
+          <a
+            href={originalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-flex text-xs font-semibold text-gray-700 underline decoration-gray-300 underline-offset-4 hover:text-black"
+          >
+            Open original
+          </a>
         </div>
       </div>
     </div>
@@ -93,6 +237,22 @@ export default function MemoryChat() {
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("disconnected");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const voiceControllerRef = useRef<Awaited<ReturnType<typeof startGeminiLiveSession>> | null>(null);
+  const voiceAbortRef = useRef<AbortController | null>(null);
+  const voiceAttemptRef = useRef(0);
+  const voiceStatusActive = ["listening", "processing", "speaking"].includes(voiceStatus);
+
+  useEffect(() => {
+    return () => {
+      voiceAttemptRef.current += 1;
+      voiceAbortRef.current?.abort();
+      voiceAbortRef.current = null;
+      voiceControllerRef.current?.stop();
+      voiceControllerRef.current = null;
+    };
+  }, []);
 
   const {
     data: conversations = [],
@@ -105,6 +265,15 @@ export default function MemoryChat() {
 
   const openConversation = async (id: string) => {
     if (!id || isLoading || isLoadingHistory) return;
+
+    voiceAttemptRef.current += 1;
+    voiceAbortRef.current?.abort();
+    voiceAbortRef.current = null;
+    voiceControllerRef.current?.stop();
+    voiceControllerRef.current = null;
+    setVoiceStatus("disconnected");
+    setVoiceError(null);
+
     setIsLoadingHistory(true);
     try {
       const history = await getMemoryConversationMessages(id);
@@ -131,6 +300,10 @@ export default function MemoryChat() {
     const query = question.trim();
 
     if (!query || isLoading) return;
+
+    if (voiceAbortRef.current || voiceControllerRef.current) {
+      stopVoiceSession();
+    }
 
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -167,9 +340,118 @@ export default function MemoryChat() {
 
   const startNewChat = () => {
     if (isLoading) return;
+    voiceAttemptRef.current += 1;
+    voiceAbortRef.current?.abort();
+    voiceAbortRef.current = null;
+    voiceControllerRef.current?.stop();
+    voiceControllerRef.current = null;
+    setVoiceStatus("disconnected");
+    setVoiceError(null);
     setMessages([]);
     setQuestion("");
     setConversationId(null);
+  };
+
+  const stopVoiceSession = () => {
+    voiceAttemptRef.current += 1;
+    voiceAbortRef.current?.abort();
+    voiceAbortRef.current = null;
+    voiceControllerRef.current?.stop();
+    voiceControllerRef.current = null;
+    setVoiceStatus("disconnected");
+  };
+
+  const startVoiceSession = async () => {
+    if (voiceStatus === "connecting" || voiceControllerRef.current) return;
+
+    const attempt = ++voiceAttemptRef.current;
+    const abortController = new AbortController();
+    voiceAbortRef.current = abortController;
+    setVoiceError(null);
+    setVoiceStatus("connecting");
+
+    try {
+      const credentials = await createVoiceSessionToken();
+      if (attempt !== voiceAttemptRef.current) return;
+
+      const controller = await startGeminiLiveSession({
+        token: credentials.token,
+        model: credentials.model,
+        conversationId,
+        signal: abortController.signal,
+        callbacks: {
+          onStatus: (status) => {
+            if (attempt !== voiceAttemptRef.current) return;
+
+            setVoiceStatus(status);
+
+            if (status === "error" || status === "disconnected") {
+              voiceControllerRef.current = null;
+              abortController.abort();
+            }
+          },
+          onTranscript: (text, speaker, interim) => {
+            if (attempt !== voiceAttemptRef.current || interim || speaker !== "user") return;
+
+            const cleanText = text.trim();
+            if (!cleanText) return;
+
+            setMessages((current) => [
+              ...current,
+              {
+                id: crypto.randomUUID(),
+                role: "user",
+                content: cleanText,
+              },
+            ]);
+          },
+          onConversationId: (id) => {
+            if (attempt === voiceAttemptRef.current) {
+              setConversationId(id);
+              void refreshConversations();
+            }
+          },
+          onMemoryResult: (_query, result) => {
+            if (attempt !== voiceAttemptRef.current) return;
+
+            setConversationId(result.conversationId);
+            setMessages((current) => [
+              ...current,
+              {
+                id: crypto.randomUUID(),
+                role: "assistant",
+                content: result.answer,
+                evidence: result.evidence ?? [],
+                uncertainty: result.uncertainty,
+              },
+            ]);
+            void refreshConversations();
+          },
+          onError: (message) => {
+            if (attempt === voiceAttemptRef.current) setVoiceError(message);
+          },
+        },
+      });
+
+      if (attempt !== voiceAttemptRef.current || abortController.signal.aborted) {
+        controller.stop();
+        return;
+      }
+
+      voiceControllerRef.current = controller;
+      if (voiceAbortRef.current === abortController) {
+        voiceAbortRef.current = null;
+      }
+    } catch (error) {
+      if (voiceAbortRef.current === abortController) {
+        voiceAbortRef.current = null;
+      }
+
+      if (attempt === voiceAttemptRef.current && !abortController.signal.aborted) {
+        setVoiceStatus("error");
+        setVoiceError(error instanceof Error ? error.message : "Unable to start voice chat.");
+      }
+    }
   };
 
   return (
@@ -217,7 +499,78 @@ export default function MemoryChat() {
         </div>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.6fr)] lg:overflow-hidden">
+        <aside className="relative flex min-h-[390px] flex-col items-center justify-center overflow-hidden border-b border-black/10 bg-[#f1f1f1] px-6 py-10 lg:min-h-0 lg:border-b-0 lg:border-r">
+          <div className="pointer-events-none absolute inset-0 opacity-30">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.09),transparent_65%)]" />
+            <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.025)_1px,transparent_1px)] bg-[size:34px_34px]" />
+          </div>
+
+          <div className="relative flex flex-col items-center">
+            <p className="mb-12 text-[10px] font-semibold uppercase tracking-[0.38em] text-gray-500">
+              MEMOSPHERE AI
+            </p>
+
+            <div className={`relative flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72 ${voiceStatus === "speaking" ? "scale-[1.04]" : ""} transition-transform duration-700`}>
+              <div className={`absolute inset-0 rounded-full border border-black/10 ${voiceStatusActive ? "animate-[spin_18s_linear_infinite]" : ""}`} />
+              <div className={`absolute inset-4 rounded-full border border-black/15 ${voiceStatusActive ? "animate-[spin_12s_linear_infinite_reverse]" : ""}`} />
+              <div className={`absolute inset-8 rounded-full border border-dashed border-black/20 ${voiceStatusActive ? "animate-[spin_28s_linear_infinite]" : ""}`} />
+
+              <div className={`absolute inset-[22%] rounded-full bg-gradient-to-br from-white via-gray-200 to-gray-500 shadow-[inset_-12px_-14px_28px_rgba(0,0,0,0.2),inset_10px_10px_24px_rgba(255,255,255,0.95),0_0_45px_rgba(0,0,0,0.16)] ${voiceStatus === "speaking" ? "animate-pulse" : ""}`} />
+              <div className="absolute inset-[31%] rounded-full border border-white/80 bg-gradient-to-br from-white/90 via-gray-300 to-gray-600 shadow-[0_0_35px_rgba(0,0,0,0.22)]" />
+              <div className="absolute inset-[39%] flex items-center justify-center rounded-full bg-black text-white shadow-[0_0_35px_rgba(0,0,0,0.35)]">
+                <FiRadio size={34} />
+              </div>
+
+              {voiceStatus === "speaking" && (
+                <>
+                  <span className="absolute left-[12%] top-[25%] h-2 w-2 rounded-full bg-black/70 animate-ping" />
+                  <span className="absolute right-[13%] top-[35%] h-1.5 w-1.5 rounded-full bg-black/60 animate-ping [animation-delay:300ms]" />
+                  <span className="absolute bottom-[20%] left-[24%] h-1.5 w-1.5 rounded-full bg-black/60 animate-ping [animation-delay:700ms]" />
+                  <span className="absolute bottom-[28%] right-[20%] h-2 w-2 rounded-full bg-black/70 animate-ping [animation-delay:500ms]" />
+                  <span className="absolute left-1/2 top-[5%] h-1.5 w-1.5 rounded-full bg-black/60 animate-ping [animation-delay:900ms]" />
+                  <span className="absolute bottom-[8%] left-1/2 h-1.5 w-1.5 rounded-full bg-black/60 animate-ping [animation-delay:200ms]" />
+                </>
+              )}
+            </div>
+
+            <div className="mt-10 text-center">
+              <h2 className="text-lg font-semibold tracking-[0.2em] text-gray-900">
+                {voiceStatus === "speaking" ? "SPEAKING" :
+                 voiceStatus === "listening" ? "LISTENING" :
+                 voiceStatus === "processing" ? "THINKING" :
+                 voiceStatus === "connecting" ? "CONNECTING" :
+                 voiceStatus === "error" ? "CONNECTION ERROR" : "READY"}
+              </h2>
+              <p className="mt-2 max-w-xs text-xs leading-5 text-gray-500">
+                {voiceStatus === "connecting" ? "Establishing a secure voice connection..." :
+                 voiceStatus === "listening" ? "I'm listening. Speak naturally." :
+                 voiceStatus === "processing" ? "Searching your personal memories..." :
+                 voiceStatus === "speaking" ? "MemoSphere is responding to you." :
+                 voiceStatus === "error" ? "The voice connection needs attention." :
+                 "Talk to your memories in real time."}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => voiceStatusActive ? stopVoiceSession() : void startVoiceSession()}
+              disabled={voiceStatus === "connecting"}
+              className="mt-8 flex h-14 min-w-40 items-center justify-center gap-3 rounded-full bg-black px-7 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.03] hover:bg-gray-800 disabled:cursor-wait disabled:opacity-50"
+              aria-label={voiceStatusActive ? "Stop voice conversation" : "Start voice conversation"}
+            >
+              {voiceStatusActive ? <FiMicOff size={19} /> : <FiMic size={19} />}
+              {voiceStatusActive ? "End session" : voiceStatus === "connecting" ? "Connecting..." : "Start talking"}
+            </button>
+
+            {voiceError && (
+              <p role="alert" className="mt-4 max-w-xs text-center text-xs text-red-600">{voiceError}</p>
+            )}
+          </div>
+        </aside>
+
+        <section className="flex min-h-[500px] min-w-0 flex-col bg-[#f8f9fb] lg:min-h-0">
+          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8 md:px-8">
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center py-10">
@@ -320,7 +673,7 @@ export default function MemoryChat() {
         </div>
       </main>
 
-      <footer className="border-t border-black/8 bg-white px-4 py-4 md:px-8">
+          <footer className="border-t border-black/8 bg-white px-4 py-4 md:px-8">
         <form
           onSubmit={handleSubmit}
           className="mx-auto flex max-w-3xl items-end gap-3 rounded-2xl border border-black/15 bg-white p-2 shadow-sm focus-within:border-black/40"
@@ -354,7 +707,9 @@ export default function MemoryChat() {
           Answers are generated from your uploaded memories and may be
           incomplete.
         </p>
-      </footer>
+          </footer>
+        </section>
+      </div>
     </div>
   );
 }

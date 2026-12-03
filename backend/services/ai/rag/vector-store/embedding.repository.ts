@@ -303,6 +303,7 @@ export interface KeywordSearchResult {
     endSeconds: number;
   }>;
   videoMatches: Array<{
+    sceneId: string;
     sceneIndex: number;
     description: string;
     startSeconds: number;
@@ -360,7 +361,8 @@ export async function searchMemoriesByKeyword(input: {
         NULL::text AS matched_content,
         NULL::numeric AS start_seconds,
         NULL::numeric AS end_seconds,
-        NULL::text AS frame_storage_key
+        NULL::text AS frame_storage_key,
+        NULL::uuid AS scene_id
       FROM media_files media
       INNER JOIN media_analysis analysis
         ON analysis.media_file_id = media.id
@@ -383,7 +385,8 @@ export async function searchMemoriesByKeyword(input: {
         segment.transcript_text,
         segment.start_seconds,
         segment.end_seconds,
-        NULL::text
+        NULL::text,
+        NULL::uuid
       FROM media_files media
       INNER JOIN audio_transcript_segments segment
         ON segment.media_file_id = media.id
@@ -404,7 +407,8 @@ export async function searchMemoriesByKeyword(input: {
         scene.description,
         scene.start_seconds,
         scene.end_seconds,
-        scene.frame_storage_key
+        scene.frame_storage_key,
+        scene.id
       FROM media_files media
       INNER JOIN video_scenes scene
         ON scene.media_file_id = media.id
@@ -437,6 +441,7 @@ export async function searchMemoriesByKeyword(input: {
       COALESCE(
         jsonb_agg(
           jsonb_build_object(
+            'sceneId', source_matches.scene_id,
             'sceneIndex', source_matches.source_index,
             'description', source_matches.matched_content,
             'startSeconds', source_matches.start_seconds,

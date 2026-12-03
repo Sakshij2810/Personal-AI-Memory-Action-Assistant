@@ -510,15 +510,17 @@ describe("Memory embedding repository integration tests", () => {
 
     const match = results.find((item) => item.mediaId === videoId);
     expect(match).toBeDefined();
-    expect(match?.videoMatches).toEqual([
-      {
-        sceneIndex: 3,
-        description: "A red car drives through a mountain road.",
-        startSeconds: 30,
-        endSeconds: 40,
-        frameStorageKey: `${videoId}/frame-003.jpg`,
-      },
-    ]);
+    expect(match?.videoMatches).toHaveLength(1);
+    expect(match?.videoMatches[0]).toMatchObject({
+      sceneIndex: 3,
+      description: "A red car drives through a mountain road.",
+      startSeconds: 30,
+      endSeconds: 40,
+      frameStorageKey: `${videoId}/frame-003.jpg`,
+    });
+    expect(match?.videoMatches[0].sceneId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
   });
 
   it("does not return another user's keyword matches", async () => {

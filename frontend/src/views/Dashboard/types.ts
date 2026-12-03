@@ -7,7 +7,6 @@ import {
   FiImage,
   FiGitBranch,
   FiCheckSquare,
-  FiMic,
   FiFilm,
 } from "react-icons/fi";
 
@@ -60,12 +59,6 @@ export const NAV_ITEMS = [
     icon: FiCheckSquare,
     label: "Personal Task Assistant",
     path: REACT_APP_NAV_ROUTES.task_assistant,
-    comingSoon: true,
-  },
-  {
-    icon: FiMic,
-    label: "Voice Assistant",
-    path: REACT_APP_NAV_ROUTES.voice_assistant,
     comingSoon: true,
   },
 ] as const;

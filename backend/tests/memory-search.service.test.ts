@@ -261,6 +261,7 @@ describe("Semantic memory search service", () => {
           sourceType: "video_scene",
           sourceMetadata: {
             source: "video_scenes",
+            sceneId: "scene-uuid-001",
             sceneIndex: 2,
             startSeconds: 20,
             endSeconds: 30,
@@ -276,6 +277,7 @@ describe("Semantic memory search service", () => {
     expect(results).toHaveLength(1);
     expect(results[0].videoMatches).toEqual([
       {
+        sceneId: "scene-uuid-001",
         sceneIndex: 2,
         description: "A person walks along a beach.",
         startSeconds: 20,

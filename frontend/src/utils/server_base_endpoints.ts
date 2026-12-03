@@ -21,5 +21,6 @@ export const server_base_endpoints = {
   },
   memories: {
     ask: "/api/v1/memories/ask",
+    voiceToken: "/api/v1/memories/voice/token",
   },
 };

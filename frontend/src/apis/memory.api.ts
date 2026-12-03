@@ -9,6 +9,28 @@ export interface MemoryEvidence {
   description: string | null;
   score: number;
   sources: string[];
+  documentMatches?: Array<{
+    pageNumber: number;
+    content: string;
+    startOffset: number;
+    endOffset: number;
+    similarity: number;
+  }>;
+  audioMatches?: Array<{
+    segmentIndex: number;
+    transcript: string;
+    startSeconds: number;
+    endSeconds: number;
+    similarity: number;
+  }>;
+  videoMatches?: Array<{
+    sceneId: string;
+    sceneIndex: number;
+    description: string;
+    startSeconds: number;
+    endSeconds: number;
+    similarity: number;
+  }>;
 }
 
 export interface MemoryAnswerResponse {

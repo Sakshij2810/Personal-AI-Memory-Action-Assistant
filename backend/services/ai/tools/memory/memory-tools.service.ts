@@ -39,6 +39,7 @@ export function createMemoryTools(userId: string) {
             similarity: match.similarity,
           })),
           videoMatches: item.videoMatches.map((match) => ({
+            sceneId: match.sceneId,
             sceneIndex: match.sceneIndex,
             description: match.description,
             startSeconds: match.startSeconds,

@@ -142,8 +142,7 @@ function App() {
             path={REACT_APP_NAV_ROUTES.memory_search}
             element={<MemoryChat />}
           />
-
-          {/* ------------------- Document Intelligence ------------------- */}
+{/* ------------------- Document Intelligence ------------------- */}
           <Route
             path={REACT_APP_NAV_ROUTES.document_intelligence}
             element={<DocumentIntelligence />}
