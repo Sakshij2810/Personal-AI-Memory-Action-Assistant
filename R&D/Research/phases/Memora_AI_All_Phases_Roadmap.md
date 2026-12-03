@@ -703,23 +703,23 @@ FFmpeg, Python, FastAPI, Whisper or another evaluated speech-to-text service, Ge
 
 ## 4. Implementation Checkpoints
 
-- [ ] Define supported video and audio formats.
-- [ ] Define file-size and duration limits.
-- [ ] Extend media ingestion and validation.
-- [ ] Implement video metadata extraction.
-- [ ] Implement audio metadata extraction.
+- [x] Define supported video and audio formats.
+- [x] Define file-size and duration limits.
+- [x] Extend media ingestion and validation.
+- [x] Implement video metadata extraction.
+- [x] Implement audio metadata extraction.
 - [ ] Implement video frame extraction using FFmpeg.
 - [ ] Analyse selected frames and generate descriptions.
-- [ ] Implement speech-to-text transcription.
-- [ ] Store timestamped transcript segments.
+- [x] Implement speech-to-text transcription.
+- [x] Store timestamped transcript segments.
 - [ ] Evaluate speaker diarization.
 - [ ] Generate embeddings for searchable segments.
 - [ ] Integrate video and audio records into hybrid retrieval.
 - [ ] Update AI retrieval tools to support video and audio.
 - [ ] Build transcript and playback interfaces.
 - [ ] Support timestamp-based navigation.
-- [ ] Handle long recordings, retries and processing failures.
-- [ ] Test different video and audio recording types.
+- [x] Handle long recordings, retries and processing failures.
+- [x] Test different video and audio recording types.
 
 ## 5. Skills to Gain
 
