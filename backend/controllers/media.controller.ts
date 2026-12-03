@@ -295,6 +295,7 @@ export const getUserImages = async (req: Request, res: Response) => {
       FROM media_files
       WHERE user_id = $1
         AND status = 'uploaded'
+        AND mime_type LIKE 'image/%'
       ORDER BY uploaded_at DESC
       `,
       [userId],

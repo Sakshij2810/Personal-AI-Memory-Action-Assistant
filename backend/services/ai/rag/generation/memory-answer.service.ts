@@ -1,6 +1,8 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
 import { createMemoryTools } from "../../tools/memory/memory-tools.service.js";
+import { getVideoGalleryEvidence } from "../../../audio-video/video-gallery.repository.js";
+import { isVideoGalleryRequest } from "../../../audio-video/video-gallery.intent.js";
 
 import { env } from "../../../../lib/env.js";
 import { retrieveMemoriesWithGraph } from "../../orchestration/graphs/memory-retrieval.graph.js";
@@ -75,6 +77,21 @@ export async function answerMemoryQuestion(
 
   if (!query) throw new Error("Question cannot be empty.");
   if (!input.userId) throw new Error("userId is required.");
+
+  if (isVideoGalleryRequest(query)) {
+    const evidence = await getVideoGalleryEvidence(input.userId);
+    const count = evidence.length;
+
+    return {
+      answer:
+        count > 0
+          ? `I found ${count} video${count === 1 ? "" : "s"} in your gallery.`
+          : "I couldn't find any videos in your gallery.",
+      evidence,
+      uncertainty:
+        count > 0 ? null : "No videos were found in your gallery.",
+    };
+  }
 
   const memories = await retrieveMemoriesWithGraph({
     ...input,

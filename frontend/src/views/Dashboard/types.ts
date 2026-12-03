@@ -38,12 +38,6 @@ export const NAV_ITEMS = [
     comingSoon: false,
   },
   {
-    icon: FiFileText,
-    label: "Document Intelligence",
-    path: REACT_APP_NAV_ROUTES.document_intelligence,
-    comingSoon: false,
-  },
-  {
     icon: FiImage,
     label: "Album & Collection Creator",
     path: REACT_APP_NAV_ROUTES.album_creator,
@@ -74,6 +68,12 @@ export const STORAGE_ITEMS = [
     icon: FiFilm,
     label: "Audio & Video",
     path: REACT_APP_NAV_ROUTES.audio_video_library,
+    comingSoon: false,
+  },
+  {
+    icon: FiFileText,
+    label: "Document Intelligence",
+    path: REACT_APP_NAV_ROUTES.document_intelligence,
     comingSoon: false,
   },
 ] as const;

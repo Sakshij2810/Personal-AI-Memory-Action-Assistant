@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   retrieve: vi.fn(),
   structuredInvoke: vi.fn(),
   toolInvoke: vi.fn(),
+  gallery: vi.fn(),
 }));
 
 vi.mock("@langchain/google-genai", () => ({
@@ -26,11 +27,16 @@ vi.mock("../services/ai/tools/memory/memory-tools.service.js", () => ({
   createMemoryTools: vi.fn(() => []),
 }));
 
+vi.mock("../services/audio-video/video-gallery.repository.js", () => ({
+  getVideoGalleryEvidence: mocks.gallery,
+}));
+
 import { answerMemoryQuestion } from "../services/ai/rag/generation/memory-answer.service.js";
 
 describe("answerMemoryQuestion conversation context", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.gallery.mockResolvedValue([]);
 
     mocks.retrieve.mockResolvedValue([{
       mediaId: "media-1",
@@ -116,6 +122,85 @@ describe("answerMemoryQuestion conversation context", () => {
     });
 
     expect(result.answer).toBe("It was the second photo.");
+  });
+
+
+  it("returns every owned video for an explicit gallery request without invoking RAG or Gemini", async () => {
+    const galleryEvidence = [
+      {
+        mediaId: "video-1",
+        filename: "trip.mp4",
+        mimeType: "video/mp4",
+        uploadedAt: new Date("2026-12-01T10:00:00.000Z"),
+        description: null,
+        score: 1,
+        sources: ["video_gallery"],
+        documentMatches: [],
+        audioMatches: [],
+        videoMatches: [{
+          sceneId: "scene-1",
+          sceneIndex: 0,
+          description: "A mountain landscape.",
+          startSeconds: 0,
+          endSeconds: 10,
+          frameStorageKey: "trip/frame-0.jpg",
+          similarity: 1,
+        }],
+      },
+      {
+        mediaId: "video-2",
+        filename: "unprocessed.mp4",
+        mimeType: "video/mp4",
+        uploadedAt: new Date("2026-12-02T10:00:00.000Z"),
+        description: null,
+        score: 1,
+        sources: ["video_gallery"],
+        documentMatches: [],
+        audioMatches: [],
+        videoMatches: [],
+      },
+    ];
+
+    mocks.gallery.mockResolvedValue(galleryEvidence);
+
+    const result = await answerMemoryQuestion({
+      userId: "user-123",
+      query: "Share all videos in my gallery",
+    });
+
+    expect(mocks.gallery).toHaveBeenCalledWith("user-123");
+    expect(result.evidence).toEqual(galleryEvidence);
+    expect(result.evidence).toHaveLength(2);
+    expect(result.answer).toBe("I found 2 videos in your gallery.");
+    expect(result.uncertainty).toBeNull();
+    expect(mocks.retrieve).not.toHaveBeenCalled();
+    expect(mocks.toolInvoke).not.toHaveBeenCalled();
+    expect(mocks.structuredInvoke).not.toHaveBeenCalled();
+  });
+
+  it("returns a clear empty-gallery response when no videos exist", async () => {
+    mocks.gallery.mockResolvedValue([]);
+
+    const result = await answerMemoryQuestion({
+      userId: "user-123",
+      query: "Show all videos in my gallery",
+    });
+
+    expect(result.evidence).toEqual([]);
+    expect(result.answer).toBe("I couldn't find any videos in your gallery.");
+    expect(result.uncertainty).toBe("No videos were found in your gallery.");
+    expect(mocks.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("keeps semantic video questions on the normal retrieval path", async () => {
+    await answerMemoryQuestion({
+      userId: "user-123",
+      query: "What happens in my video?",
+    });
+
+    expect(mocks.gallery).not.toHaveBeenCalled();
+    expect(mocks.retrieve).toHaveBeenCalled();
+    expect(mocks.structuredInvoke).toHaveBeenCalled();
   });
 
   it("uses the latest question directly when there is no conversation history", async () => {
