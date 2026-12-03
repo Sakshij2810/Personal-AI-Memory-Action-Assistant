@@ -4,6 +4,12 @@ import pool from "../../../../config/db.js";
 import type { GeneratedEmbedding } from "../embeddings/embedding.service.js";
 
 export type EmbeddingType = "text" | "image";
+export type EmbeddingSourceType =
+  | "media_description"
+  | "media_image"
+  | "document_pages"
+  | "audio_transcript"
+  | "video_scene";
 
 export async function saveMemoryEmbedding(input: {
   userId: string;
@@ -11,38 +17,66 @@ export async function saveMemoryEmbedding(input: {
   type: EmbeddingType;
   content: string | null;
   embedding: GeneratedEmbedding;
+  sourceType?: EmbeddingSourceType;
+  chunkIndex?: number;
+  sourceMetadata?: Record<string, unknown>;
 }): Promise<void> {
-  const { userId, mediaId, type, content, embedding } = input;
+  const {
+    userId,
+    mediaId,
+    type,
+    content,
+    embedding,
+    chunkIndex = 0,
+  } = input;
+
+  const sourceType =
+    input.sourceType ?? (type === "image" ? "media_image" : "media_description");
+
+  if (!userId || !mediaId) {
+    throw new Error("userId and mediaId are required.");
+  }
+
+  if (!Number.isInteger(chunkIndex) || chunkIndex < 0) {
+    throw new Error("Embedding chunkIndex must be a non-negative integer.");
+  }
+
+  if (
+    embedding.values.length !== 768 ||
+    !embedding.values.every(Number.isFinite) ||
+    embedding.dimensions !== 768
+  ) {
+    throw new Error("A valid 768-dimensional embedding is required.");
+  }
+
+  if (type === "text" && !content?.trim()) {
+    throw new Error("Text embeddings require non-empty content.");
+  }
+
+  const defaultSource =
+    sourceType === "media_image"
+      ? "media_files.original"
+      : sourceType === "document_pages"
+        ? "document_pages"
+        : sourceType === "audio_transcript"
+          ? "audio_transcript_segments"
+          : sourceType === "video_scene"
+            ? "video_scenes"
+            : "media_analysis.description";
 
   await pool.query(
     `
     INSERT INTO memory_embeddings (
-      user_id,
-      media_file_id,
-      embedding_type,
-      chunk_index,
-      content,
-      source_metadata,
-      embedding,
-      provider,
-      model,
-      dimensions,
-      content_hash,
-      status,
-      embedded_at,
-      updated_at
+      user_id, media_file_id, source_type, embedding_type, chunk_index,
+      content, source_metadata, embedding, provider, model,
+      dimensions, content_hash, status, embedded_at, updated_at
     )
     VALUES (
-      $1, $2, $3, 0, $4, $5::jsonb,
-      $6::vector, $7, $8, $9, $10,
-      'completed', NOW(), NOW()
+      $1, $2, $3, $4, $5, $6, $7::jsonb, $8::vector,
+      $9, $10, $11, $12, 'completed', NOW(), NOW()
     )
     ON CONFLICT (
-      media_file_id,
-      embedding_type,
-      chunk_index,
-      provider,
-      model
+      media_file_id, source_type, embedding_type, chunk_index, provider, model
     )
     DO UPDATE SET
       user_id = EXCLUDED.user_id,
@@ -58,18 +92,18 @@ export async function saveMemoryEmbedding(input: {
       updated_at = NOW()
     WHERE memory_embeddings.content_hash
       IS DISTINCT FROM EXCLUDED.content_hash
-       OR memory_embeddings.status <> 'completed';
+       OR memory_embeddings.status <> 'completed'
     `,
     [
       userId,
       mediaId,
+      sourceType,
       type,
-      content,
+      chunkIndex,
+      content?.trim() ?? null,
       JSON.stringify({
-        source:
-          type === "text"
-            ? "media_analysis.description"
-            : "media_files.original",
+        source: defaultSource,
+        ...(input.sourceMetadata ?? {}),
       }),
       `[${embedding.values.join(",")}]`,
       embedding.provider,
@@ -85,27 +119,62 @@ export async function findMediaNeedingEmbeddings(): Promise<
 > {
   const result = await pool.query<{ id: string; user_id: string }>(
     `
-    SELECT media.id, media.user_id
-    FROM media_files media
-    INNER JOIN media_analysis analysis
-      ON analysis.media_file_id = media.id
-    LEFT JOIN memory_embeddings text_embedding
-      ON text_embedding.media_file_id = media.id
-     AND text_embedding.embedding_type = 'text'
-     AND text_embedding.status = 'completed'
-    LEFT JOIN memory_embeddings image_embedding
-      ON image_embedding.media_file_id = media.id
-     AND image_embedding.embedding_type = 'image'
-     AND image_embedding.status = 'completed'
-    WHERE analysis.status = 'completed'
-      AND (
-        (
-          NULLIF(BTRIM(analysis.description), '') IS NOT NULL
-          AND text_embedding.id IS NULL
+    SELECT DISTINCT candidates.id, candidates.user_id
+    FROM (
+      SELECT media.id, media.user_id
+      FROM media_files media
+      INNER JOIN media_analysis analysis
+        ON analysis.media_file_id = media.id
+      LEFT JOIN memory_embeddings text_embedding
+        ON text_embedding.media_file_id = media.id
+       AND text_embedding.source_type = 'media_description'
+       AND text_embedding.status = 'completed'
+      LEFT JOIN memory_embeddings image_embedding
+        ON image_embedding.media_file_id = media.id
+       AND image_embedding.source_type = 'media_image'
+       AND image_embedding.status = 'completed'
+      WHERE analysis.status = 'completed'
+        AND (
+          (
+            NULLIF(BTRIM(analysis.description), '') IS NOT NULL
+            AND text_embedding.id IS NULL
+          )
+          OR image_embedding.id IS NULL
         )
-        OR image_embedding.id IS NULL
-      )
-    ORDER BY media.uploaded_at ASC
+
+      UNION
+
+      SELECT media.id, media.user_id
+      FROM media_files media
+      INNER JOIN audio_transcript_segments segment
+        ON segment.media_file_id = media.id
+       AND segment.user_id = media.user_id
+      LEFT JOIN memory_embeddings embedding
+        ON embedding.media_file_id = media.id
+       AND embedding.user_id = media.user_id
+       AND embedding.source_type = 'audio_transcript'
+       AND embedding.chunk_index = segment.segment_index
+       AND embedding.status = 'completed'
+      WHERE media.audio_processing_status = 'completed'
+        AND embedding.id IS NULL
+
+      UNION
+
+      SELECT media.id, media.user_id
+      FROM media_files media
+      INNER JOIN video_scenes scene
+        ON scene.media_file_id = media.id
+       AND scene.user_id = media.user_id
+      LEFT JOIN memory_embeddings embedding
+        ON embedding.media_file_id = media.id
+       AND embedding.user_id = media.user_id
+       AND embedding.source_type = 'video_scene'
+       AND embedding.chunk_index = scene.scene_index
+       AND embedding.status = 'completed'
+      WHERE media.video_processing_status = 'completed'
+        AND embedding.id IS NULL
+    ) candidates
+    ORDER BY candidates.id
     `,
   );
 
@@ -122,6 +191,7 @@ export interface SemanticSearchResult {
   description?: string | null;
   labels?: unknown;
   embeddingType: EmbeddingType;
+  sourceType?: EmbeddingSourceType;
   sourceMetadata: Record<string, unknown>;
   similarity: number;
 }
@@ -166,6 +236,7 @@ export async function searchMemoriesByVector(input: {
     description: string | null;
     labels: unknown;
     embedding_type: EmbeddingType;
+    source_type: EmbeddingSourceType;
     source_metadata: Record<string, unknown>;
     similarity: number;
   }>(
@@ -180,6 +251,7 @@ export async function searchMemoriesByVector(input: {
       analysis.description,
       analysis.labels,
       memory.embedding_type,
+      memory.source_type,
       memory.source_metadata,
       1 - (memory.embedding <=> $2::vector) AS similarity
     FROM memory_embeddings memory
@@ -210,6 +282,7 @@ export async function searchMemoriesByVector(input: {
     description: row.description,
     labels: row.labels,
     embeddingType: row.embedding_type,
+    sourceType: row.source_type,
     sourceMetadata: row.source_metadata,
     similarity: Number(row.similarity),
   }));
@@ -223,6 +296,19 @@ export interface KeywordSearchResult {
   description: string | null;
   labels: unknown;
   rank: number;
+  audioMatches: Array<{
+    segmentIndex: number;
+    transcript: string;
+    startSeconds: number;
+    endSeconds: number;
+  }>;
+  videoMatches: Array<{
+    sceneIndex: number;
+    description: string;
+    startSeconds: number;
+    endSeconds: number;
+    frameStorageKey: string | null;
+  }>;
 }
 
 export async function searchMemoriesByKeyword(input: {
@@ -254,10 +340,80 @@ export async function searchMemoriesByKeyword(input: {
     description: string | null;
     labels: unknown;
     rank: number;
+    audio_matches: KeywordSearchResult["audioMatches"];
+    video_matches: KeywordSearchResult["videoMatches"];
   }>(
     `
     WITH search_query AS (
       SELECT websearch_to_tsquery('english', $2) AS query
+    ),
+    source_matches AS (
+      SELECT
+        media.id AS media_id,
+        ts_rank_cd(
+          setweight(to_tsvector('english', COALESCE(analysis.description, '')), 'A') ||
+          setweight(to_tsvector('english', COALESCE(analysis.labels::text, '')), 'B'),
+          search_query.query
+        ) AS rank,
+        'media'::text AS source_type,
+        NULL::integer AS source_index,
+        NULL::text AS matched_content,
+        NULL::numeric AS start_seconds,
+        NULL::numeric AS end_seconds,
+        NULL::text AS frame_storage_key
+      FROM media_files media
+      INNER JOIN media_analysis analysis
+        ON analysis.media_file_id = media.id
+       AND analysis.status = 'completed'
+      CROSS JOIN search_query
+      WHERE media.user_id = $1
+        AND search_query.query <> ''::tsquery
+        AND (
+          setweight(to_tsvector('english', COALESCE(analysis.description, '')), 'A') ||
+          setweight(to_tsvector('english', COALESCE(analysis.labels::text, '')), 'B')
+        ) @@ search_query.query
+
+      UNION ALL
+
+      SELECT
+        media.id,
+        ts_rank_cd(to_tsvector('english', segment.transcript_text), search_query.query),
+        'audio',
+        segment.segment_index,
+        segment.transcript_text,
+        segment.start_seconds,
+        segment.end_seconds,
+        NULL::text
+      FROM media_files media
+      INNER JOIN audio_transcript_segments segment
+        ON segment.media_file_id = media.id
+       AND segment.user_id = media.user_id
+      CROSS JOIN search_query
+      WHERE media.user_id = $1
+        AND media.audio_processing_status = 'completed'
+        AND search_query.query <> ''::tsquery
+        AND to_tsvector('english', segment.transcript_text) @@ search_query.query
+
+      UNION ALL
+
+      SELECT
+        media.id,
+        ts_rank_cd(to_tsvector('english', scene.description), search_query.query),
+        'video',
+        scene.scene_index,
+        scene.description,
+        scene.start_seconds,
+        scene.end_seconds,
+        scene.frame_storage_key
+      FROM media_files media
+      INNER JOIN video_scenes scene
+        ON scene.media_file_id = media.id
+       AND scene.user_id = media.user_id
+      CROSS JOIN search_query
+      WHERE media.user_id = $1
+        AND media.video_processing_status = 'completed'
+        AND search_query.query <> ''::tsquery
+        AND to_tsvector('english', scene.description) @@ search_query.query
     )
     SELECT
       media.id AS media_id,
@@ -266,34 +422,39 @@ export async function searchMemoriesByKeyword(input: {
       media.uploaded_at,
       analysis.description,
       analysis.labels,
-      ts_rank_cd(
-        setweight(
-          to_tsvector('english', COALESCE(analysis.description, '')),
-          'A'
-        ) ||
-        setweight(
-          to_tsvector('english', COALESCE(analysis.labels::text, '')),
-          'B'
-        ),
-        search_query.query
-      ) AS rank
-    FROM media_files media
-    INNER JOIN media_analysis analysis
+      MAX(source_matches.rank) AS rank,
+      COALESCE(
+        jsonb_agg(
+          jsonb_build_object(
+            'segmentIndex', source_matches.source_index,
+            'transcript', source_matches.matched_content,
+            'startSeconds', source_matches.start_seconds,
+            'endSeconds', source_matches.end_seconds
+          )
+        ) FILTER (WHERE source_matches.source_type = 'audio'),
+        '[]'::jsonb
+      ) AS audio_matches,
+      COALESCE(
+        jsonb_agg(
+          jsonb_build_object(
+            'sceneIndex', source_matches.source_index,
+            'description', source_matches.matched_content,
+            'startSeconds', source_matches.start_seconds,
+            'endSeconds', source_matches.end_seconds,
+            'frameStorageKey', source_matches.frame_storage_key
+          )
+        ) FILTER (WHERE source_matches.source_type = 'video'),
+        '[]'::jsonb
+      ) AS video_matches
+    FROM source_matches
+    INNER JOIN media_files media
+      ON media.id = source_matches.media_id
+     AND media.user_id = $1
+    LEFT JOIN media_analysis analysis
       ON analysis.media_file_id = media.id
-    CROSS JOIN search_query
-    WHERE media.user_id = $1
-      AND analysis.status = 'completed'
-      AND search_query.query <> ''::tsquery
-      AND (
-        setweight(
-          to_tsvector('english', COALESCE(analysis.description, '')),
-          'A'
-        ) ||
-        setweight(
-          to_tsvector('english', COALESCE(analysis.labels::text, '')),
-          'B'
-        )
-      ) @@ search_query.query
+     AND analysis.status = 'completed'
+    GROUP BY media.id, media.filename, media.mime_type,
+             media.uploaded_at, analysis.description, analysis.labels
     ORDER BY rank DESC, media.uploaded_at DESC
     LIMIT $3
     `,
@@ -308,6 +469,8 @@ export async function searchMemoriesByKeyword(input: {
     description: row.description,
     labels: row.labels,
     rank: Number(row.rank),
+    audioMatches: row.audio_matches ?? [],
+    videoMatches: row.video_matches ?? [],
   }));
 }
 

@@ -205,6 +205,112 @@ describe("Memory embedding repository integration tests", () => {
     expect(pending.some((item) => item.id === mediaId)).toBe(false);
   });
 
+  it("recovers completed audio media until every transcript segment is embedded", async () => {
+    const media = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size,
+        duration_seconds, audio_processing_status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'completed')
+       RETURNING id`,
+      [userId, "recovery-audio.mp3", `${crypto.randomUUID()}.mp3`, "audio/mpeg", 1024, 8],
+    );
+    const audioId = media.rows[0].id;
+
+    await pool.query(
+      `INSERT INTO audio_transcript_segments
+       (media_file_id, user_id, segment_index, start_seconds, end_seconds, transcript_text)
+       VALUES
+       ($1, $2, 0, 0.000, 2.000, 'First audio segment.'),
+       ($1, $2, 1, 2.000, 4.000, 'Second audio segment.')`,
+      [audioId, userId],
+    );
+
+    let pending = await findMediaNeedingEmbeddings();
+    expect(pending.some((item) => item.id === audioId)).toBe(true);
+
+    await saveMemoryEmbedding({
+      userId,
+      mediaId: audioId,
+      type: "text",
+      sourceType: "audio_transcript",
+      chunkIndex: 0,
+      content: "First audio segment.",
+      embedding: createEmbedding("k"),
+    });
+
+    pending = await findMediaNeedingEmbeddings();
+    expect(pending.some((item) => item.id === audioId)).toBe(true);
+
+    await saveMemoryEmbedding({
+      userId,
+      mediaId: audioId,
+      type: "text",
+      sourceType: "audio_transcript",
+      chunkIndex: 1,
+      content: "Second audio segment.",
+      embedding: createEmbedding("l"),
+    });
+
+    pending = await findMediaNeedingEmbeddings();
+    expect(pending.some((item) => item.id === audioId)).toBe(false);
+  });
+
+  it("recovers completed video media until every scene is embedded", async () => {
+    const media = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size,
+        duration_seconds, video_processing_status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'completed')
+       RETURNING id`,
+      [userId, "recovery-video.mp4", `${crypto.randomUUID()}.mp4`, "video/mp4", 2048, 20],
+    );
+    const videoId = media.rows[0].id;
+
+    await pool.query(
+      `INSERT INTO video_scenes
+       (media_file_id, user_id, scene_index, start_seconds, end_seconds,
+        description, frame_storage_key)
+       VALUES
+       ($1, $2, 0, 0.000, 10.000, 'First video scene.', $3),
+       ($1, $2, 1, 10.000, 20.000, 'Second video scene.', $4)`,
+      [
+        videoId,
+        userId,
+        `${videoId}/frame-000.jpg`,
+        `${videoId}/frame-001.jpg`,
+      ],
+    );
+
+    let pending = await findMediaNeedingEmbeddings();
+    expect(pending.some((item) => item.id === videoId)).toBe(true);
+
+    await saveMemoryEmbedding({
+      userId,
+      mediaId: videoId,
+      type: "text",
+      sourceType: "video_scene",
+      chunkIndex: 0,
+      content: "First video scene.",
+      embedding: createEmbedding("m"),
+    });
+
+    pending = await findMediaNeedingEmbeddings();
+    expect(pending.some((item) => item.id === videoId)).toBe(true);
+
+    await saveMemoryEmbedding({
+      userId,
+      mediaId: videoId,
+      type: "text",
+      sourceType: "video_scene",
+      chunkIndex: 1,
+      content: "Second video scene.",
+      embedding: createEmbedding("n"),
+    });
+
+    pending = await findMediaNeedingEmbeddings();
+    expect(pending.some((item) => item.id === videoId)).toBe(false);
+  });
+
   it("returns semantically similar memories", async () => {
     const values = Array(768).fill(0);
     values[0] = 1;
@@ -341,6 +447,78 @@ describe("Memory embedding repository integration tests", () => {
       description: "A family celebrating a birthday indoors.",
     });
     expect(results[0].rank).toBeGreaterThan(0);
+  });
+
+  it("finds matching audio transcript text with timestamp evidence", async () => {
+    const media = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size,
+        duration_seconds, audio_processing_status)
+       VALUES ($1, $2, $3, 'audio/mpeg', 1024, 30, 'completed')
+       RETURNING id`,
+      [userId, "keyword-audio.mp3", `${crypto.randomUUID()}.mp3`],
+    );
+    const audioId = media.rows[0].id;
+
+    await pool.query(
+      `INSERT INTO audio_transcript_segments
+       (media_file_id, user_id, segment_index, start_seconds, end_seconds, transcript_text)
+       VALUES ($1, $2, 2, 12.500, 18.250, 'The project launch is scheduled for Friday.')`,
+      [audioId, userId],
+    );
+
+    const results = await searchMemoriesByKeyword({
+      userId,
+      query: "project launch Friday",
+    });
+
+    const match = results.find((item) => item.mediaId === audioId);
+    expect(match).toBeDefined();
+    expect(match?.audioMatches).toEqual([
+      {
+        segmentIndex: 2,
+        transcript: "The project launch is scheduled for Friday.",
+        startSeconds: 12.5,
+        endSeconds: 18.25,
+      },
+    ]);
+  });
+
+  it("finds matching video scene descriptions with timestamp and frame evidence", async () => {
+    const media = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size,
+        duration_seconds, video_processing_status)
+       VALUES ($1, $2, $3, 'video/mp4', 2048, 60, 'completed')
+       RETURNING id`,
+      [userId, "keyword-video.mp4", `${crypto.randomUUID()}.mp4`],
+    );
+    const videoId = media.rows[0].id;
+
+    await pool.query(
+      `INSERT INTO video_scenes
+       (media_file_id, user_id, scene_index, start_seconds, end_seconds,
+        description, frame_storage_key)
+       VALUES ($1, $2, 3, 30.000, 40.000, 'A red car drives through a mountain road.', $3)`,
+      [videoId, userId, `${videoId}/frame-003.jpg`],
+    );
+
+    const results = await searchMemoriesByKeyword({
+      userId,
+      query: "red car mountain road",
+    });
+
+    const match = results.find((item) => item.mediaId === videoId);
+    expect(match).toBeDefined();
+    expect(match?.videoMatches).toEqual([
+      {
+        sceneIndex: 3,
+        description: "A red car drives through a mountain road.",
+        startSeconds: 30,
+        endSeconds: 40,
+        frameStorageKey: `${videoId}/frame-003.jpg`,
+      },
+    ]);
   });
 
   it("does not return another user's keyword matches", async () => {

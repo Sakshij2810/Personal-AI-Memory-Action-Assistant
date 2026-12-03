@@ -31,13 +31,28 @@ export function createMemoryTools(userId: string) {
             endOffset: match.endOffset,
             similarity: match.similarity,
           })),
+          audioMatches: item.audioMatches.map((match) => ({
+            segmentIndex: match.segmentIndex,
+            transcript: match.transcript,
+            startSeconds: match.startSeconds,
+            endSeconds: match.endSeconds,
+            similarity: match.similarity,
+          })),
+          videoMatches: item.videoMatches.map((match) => ({
+            sceneIndex: match.sceneIndex,
+            description: match.description,
+            startSeconds: match.startSeconds,
+            endSeconds: match.endSeconds,
+            frameStorageKey: match.frameStorageKey,
+            similarity: match.similarity,
+          })),
         })),
       );
     },
     {
       name: "search_memories",
       description:
-        "Search the authenticated user's personal photos, documents, and memories using natural language. Document results include matching page numbers and text excerpts. Use this to find relevant memories and answer questions about uploaded documents.",
+        "Search the authenticated user's photos, documents, audio recordings, videos, and memories using natural language. Document results include matching page numbers and text excerpts. Audio results include matching transcript segments with start/end timestamps. Video results include matching scene descriptions with start/end timestamps and frame references. Use timestamps to identify where relevant content occurs in recordings.",
       schema: z.object({
         query: z.string().trim().min(1).max(2000),
         limit: z.number().int().min(1).max(10).default(5),
@@ -85,6 +100,53 @@ export function createMemoryTools(userId: string) {
         "image/webp",
       ].includes(media.mimeType);
 
+      if (media.mimeType.startsWith("audio/")) {
+        const transcriptResult = await pool.query(
+          `
+          SELECT
+            segment_index AS "segmentIndex",
+            start_seconds AS "startSeconds",
+            end_seconds AS "endSeconds",
+            transcript_text AS transcript
+          FROM audio_transcript_segments
+          WHERE media_file_id = $1 AND user_id = $2
+          ORDER BY segment_index ASC
+          `,
+          [mediaId, userId],
+        );
+
+        return JSON.stringify({
+          found: true,
+          ...result.rows[0],
+          transcriptSegments: transcriptResult.rows,
+          transcriptSegmentCount: transcriptResult.rows.length,
+        });
+      }
+
+      if (media.mimeType.startsWith("video/")) {
+        const scenesResult = await pool.query(
+          `
+          SELECT
+            scene_index AS "sceneIndex",
+            start_seconds AS "startSeconds",
+            end_seconds AS "endSeconds",
+            description,
+            frame_storage_key AS "frameStorageKey"
+          FROM video_scenes
+          WHERE media_file_id = $1 AND user_id = $2
+          ORDER BY scene_index ASC
+          `,
+          [mediaId, userId],
+        );
+
+        return JSON.stringify({
+          found: true,
+          ...result.rows[0],
+          scenes: scenesResult.rows,
+          sceneCount: scenesResult.rows.length,
+        });
+      }
+
       if (!isDocument) {
         return JSON.stringify({
           found: true,
@@ -119,7 +181,7 @@ export function createMemoryTools(userId: string) {
     {
       name: "get_media_details",
       description:
-        "Get metadata, extracted page text, and structured fields for one photo or document. Document details include page-level source references. Only retrieves content belonging to the authenticated user.",
+        "Get metadata, extracted page text, and structured fields for a photo, document, audio recording, or video. Document details include page-level source references. Only retrieves content belonging to the authenticated user.",
       schema: z.object({
         mediaId: z.string().uuid(),
       }),

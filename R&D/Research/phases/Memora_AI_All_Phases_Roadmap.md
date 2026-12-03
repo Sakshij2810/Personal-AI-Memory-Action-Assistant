@@ -713,9 +713,9 @@ FFmpeg, Python, FastAPI, Whisper or another evaluated speech-to-text service, Ge
 - [x] Implement speech-to-text transcription.
 - [x] Store timestamped transcript segments.
 - [ ] Evaluate speaker diarization.
-- [ ] Generate embeddings for searchable segments.
-- [ ] Integrate video and audio records into hybrid retrieval.
-- [ ] Update AI retrieval tools to support video and audio.
+- [x] Generate embeddings for searchable segments.
+- [x] Integrate video and audio records into hybrid retrieval.
+- [x] Update AI retrieval tools to support video and audio.
 - [ ] Build transcript and playback interfaces.
 - [ ] Support timestamp-based navigation.
 - [x] Handle long recordings, retries and processing failures.

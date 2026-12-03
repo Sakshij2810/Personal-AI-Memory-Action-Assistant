@@ -65,6 +65,21 @@ export interface HybridMemorySearchResult {
     endOffset: number;
     similarity: number;
   }>;
+  audioMatches: Array<{
+    segmentIndex: number;
+    transcript: string;
+    startSeconds: number;
+    endSeconds: number;
+    similarity: number;
+  }>;
+  videoMatches: Array<{
+    sceneIndex: number;
+    description: string;
+    startSeconds: number;
+    endSeconds: number;
+    frameStorageKey: string | null;
+    similarity: number;
+  }>;
 }
 
 export function reciprocalRankFusion(
@@ -85,6 +100,7 @@ export function reciprocalRankFusion(
       content?: string | null;
       labels?: unknown;
       sourceMetadata?: Record<string, unknown>;
+      sourceType?: string;
       similarity?: number;
     }>,
     source: "semantic" | "keyword" | "structured",
@@ -104,6 +120,8 @@ export function reciprocalRankFusion(
         sources: [],
         ranks: {},
         documentMatches: [],
+        audioMatches: [],
+        videoMatches: [],
       };
 
       if (item.description) {
@@ -114,6 +132,64 @@ export function reciprocalRankFusion(
 
       if (item.labels !== undefined && item.labels !== null) {
         result.labels = item.labels;
+      }
+
+      if (source === "keyword") {
+        const keywordItem = item as KeywordSearchResult;
+        for (const match of keywordItem.audioMatches ?? []) {
+          result.audioMatches.push({
+            ...match,
+            similarity: 0,
+          });
+        }
+        for (const match of keywordItem.videoMatches ?? []) {
+          result.videoMatches.push({
+            ...match,
+            similarity: 0,
+          });
+        }
+      }
+
+      if (source === "semantic" && item.sourceType === "audio_transcript") {
+        const metadata = item.sourceMetadata ?? {};
+
+        if (
+          typeof metadata.segmentIndex === "number" &&
+          typeof metadata.startSeconds === "number" &&
+          typeof metadata.endSeconds === "number" &&
+          item.content
+        ) {
+          result.audioMatches.push({
+            segmentIndex: metadata.segmentIndex,
+            transcript: item.content,
+            startSeconds: metadata.startSeconds,
+            endSeconds: metadata.endSeconds,
+            similarity: item.similarity ?? 0,
+          });
+        }
+      }
+
+      if (source === "semantic" && item.sourceType === "video_scene") {
+        const metadata = item.sourceMetadata ?? {};
+
+        if (
+          typeof metadata.sceneIndex === "number" &&
+          typeof metadata.startSeconds === "number" &&
+          typeof metadata.endSeconds === "number" &&
+          item.content
+        ) {
+          result.videoMatches.push({
+            sceneIndex: metadata.sceneIndex,
+            description: item.content,
+            startSeconds: metadata.startSeconds,
+            endSeconds: metadata.endSeconds,
+            frameStorageKey:
+              typeof metadata.frameStorageKey === "string"
+                ? metadata.frameStorageKey
+                : null,
+            similarity: item.similarity ?? 0,
+          });
+        }
       }
 
       if (
@@ -155,6 +231,12 @@ export function reciprocalRankFusion(
       ...result,
       documentMatches: result.documentMatches.sort(
         (a, b) => b.similarity - a.similarity,
+      ),
+      audioMatches: result.audioMatches.sort(
+        (a, b) => a.startSeconds - b.startSeconds,
+      ),
+      videoMatches: result.videoMatches.sort(
+        (a, b) => a.startSeconds - b.startSeconds,
       ),
     }))
     .sort((a, b) => b.score - a.score);

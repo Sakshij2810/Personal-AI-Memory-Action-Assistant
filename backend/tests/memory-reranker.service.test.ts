@@ -17,6 +17,8 @@ const createResult = (
   sources: [],
   ranks,
   documentMatches: [],
+  audioMatches: [],
+  videoMatches: [],
 });
 
 describe("Memory reranker", () => {

@@ -131,6 +131,8 @@ describe("Semantic memory search service", () => {
         description: "Birthday celebration",
         labels: [],
         rank: 0.8,
+        audioMatches: [],
+        videoMatches: [],
       },
     ];
 
@@ -188,6 +190,98 @@ describe("Semantic memory search service", () => {
         startOffset: 120,
         endOffset: 143,
         similarity: 0.92,
+      },
+    ]);
+  });
+
+  it("preserves timestamped audio transcript matches during fusion", () => {
+    const results = reciprocalRankFusion(
+      [
+        {
+          embeddingId: "audio-embedding-1",
+          mediaId: "audio-1",
+          filename: "meeting.m4a",
+          mimeType: "audio/mp4",
+          uploadedAt: new Date("2026-12-01T10:00:00Z"),
+          content: "We agreed to launch the project on Friday.",
+          embeddingType: "text",
+          sourceType: "audio_transcript",
+          sourceMetadata: {
+            source: "audio_transcript_segments",
+            segmentIndex: 3,
+            startSeconds: 42.5,
+            endSeconds: 48.2,
+          },
+          similarity: 0.94,
+        },
+        {
+          embeddingId: "audio-embedding-2",
+          mediaId: "audio-1",
+          filename: "meeting.m4a",
+          mimeType: "audio/mp4",
+          uploadedAt: new Date("2026-12-01T10:00:00Z"),
+          content: "The budget is approved.",
+          embeddingType: "text",
+          sourceType: "audio_transcript",
+          sourceMetadata: {
+            source: "audio_transcript_segments",
+            segmentIndex: 4,
+            startSeconds: 49,
+            endSeconds: 52,
+          },
+          similarity: 0.88,
+        },
+      ],
+      [],
+      [],
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0].audioMatches).toHaveLength(2);
+    expect(results[0].audioMatches[0]).toMatchObject({
+      segmentIndex: 3,
+      transcript: "We agreed to launch the project on Friday.",
+      startSeconds: 42.5,
+      endSeconds: 48.2,
+    });
+    expect(results[0].audioMatches[1].segmentIndex).toBe(4);
+  });
+
+  it("preserves timestamped video scene matches and frame references", () => {
+    const results = reciprocalRankFusion(
+      [
+        {
+          embeddingId: "video-embedding-1",
+          mediaId: "video-1",
+          filename: "trip.mp4",
+          mimeType: "video/mp4",
+          uploadedAt: new Date("2026-12-01T10:00:00Z"),
+          content: "A person walks along a beach.",
+          embeddingType: "text",
+          sourceType: "video_scene",
+          sourceMetadata: {
+            source: "video_scenes",
+            sceneIndex: 2,
+            startSeconds: 20,
+            endSeconds: 30,
+            frameStorageKey: "video-1/frame-002.jpg",
+          },
+          similarity: 0.91,
+        },
+      ],
+      [],
+      [],
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0].videoMatches).toEqual([
+      {
+        sceneIndex: 2,
+        description: "A person walks along a beach.",
+        startSeconds: 20,
+        endSeconds: 30,
+        frameStorageKey: "video-1/frame-002.jpg",
+        similarity: 0.91,
       },
     ]);
   });

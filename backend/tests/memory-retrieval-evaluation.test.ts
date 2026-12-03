@@ -59,6 +59,8 @@ const keyword: KeywordSearchResult[] = [
     description: "birthday cake",
     labels: [],
     rank: 0.9,
+    audioMatches: [],
+    videoMatches: [],
   },
   {
     mediaId: "photo-a",
@@ -68,6 +70,8 @@ const keyword: KeywordSearchResult[] = [
     description: "birthday celebration",
     labels: [],
     rank: 0.8,
+    audioMatches: [],
+    videoMatches: [],
   },
 ];
 

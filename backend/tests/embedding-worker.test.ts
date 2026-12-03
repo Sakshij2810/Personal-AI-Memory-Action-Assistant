@@ -191,6 +191,62 @@ describe("Memory embedding worker integration tests", () => {
     return { mediaId, imagePath };
   };
 
+  const createCompletedAudio = async () => {
+    const uid = crypto.randomUUID();
+    const media = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size,
+        duration_seconds, audio_processing_status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'completed')
+       RETURNING id`,
+      [userId, "embedding-test.mp3", `${uid}.mp3`, "audio/mpeg", 1024, 12],
+    );
+
+    const mediaId = media.rows[0].id;
+
+    await pool.query(
+      `INSERT INTO audio_transcript_segments
+       (media_file_id, user_id, segment_index, start_seconds, end_seconds, transcript_text)
+       VALUES
+       ($1, $2, 0, 0.500, 2.250, 'We arrived at the station.'),
+       ($1, $2, 1, 3.000, 5.750, 'The train was running late.')`,
+      [mediaId, userId],
+    );
+
+    return mediaId;
+  };
+
+  const createCompletedVideo = async () => {
+    const uid = crypto.randomUUID();
+    const media = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size,
+        duration_seconds, video_processing_status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'completed')
+       RETURNING id`,
+      [userId, "embedding-test.mp4", `${uid}.mp4`, "video/mp4", 2048, 20],
+    );
+
+    const mediaId = media.rows[0].id;
+
+    await pool.query(
+      `INSERT INTO video_scenes
+       (media_file_id, user_id, scene_index, start_seconds, end_seconds,
+        description, frame_storage_key)
+       VALUES
+       ($1, $2, 0, 0.000, 10.000, 'A person walks into a kitchen.', $3),
+       ($1, $2, 1, 10.000, 20.000, 'The person prepares a cup of tea.', $4)`,
+      [
+        mediaId,
+        userId,
+        `${mediaId}/frame-000.jpg`,
+        `${mediaId}/frame-001.jpg`,
+      ],
+    );
+
+    return mediaId;
+  };
+
   const enqueueJob = async (mediaId: string) => {
     const jobId = `embedding-${mediaId}`;
     jobIds.push(jobId);
@@ -255,6 +311,102 @@ describe("Memory embedding worker integration tests", () => {
         }),
       ]),
     );
+  });
+
+  it("generates timestamped embeddings for every completed audio transcript segment", async () => {
+    const mediaId = await createCompletedAudio();
+
+    await enqueueJob(mediaId);
+    await waitForCompletion(`embedding-${mediaId}`);
+
+    expect(generateTextEmbedding).toHaveBeenCalledTimes(2);
+    expect(generateTextEmbedding).toHaveBeenNthCalledWith(
+      1,
+      "We arrived at the station.",
+    );
+    expect(generateTextEmbedding).toHaveBeenNthCalledWith(
+      2,
+      "The train was running late.",
+    );
+
+    const result = await pool.query(
+      `SELECT source_type, embedding_type, chunk_index, content,
+              source_metadata, status, dimensions
+       FROM memory_embeddings
+       WHERE media_file_id = $1
+       ORDER BY chunk_index`,
+      [mediaId],
+    );
+
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows[0]).toMatchObject({
+      source_type: "audio_transcript",
+      embedding_type: "text",
+      chunk_index: 0,
+      content: "We arrived at the station.",
+      status: "completed",
+      dimensions: 768,
+      source_metadata: {
+        source: "audio_transcript_segments",
+        segmentIndex: 0,
+        startSeconds: 0.5,
+        endSeconds: 2.25,
+      },
+    });
+    expect(result.rows[1].source_metadata).toMatchObject({
+      segmentIndex: 1,
+      startSeconds: 3,
+      endSeconds: 5.75,
+    });
+  });
+
+  it("generates timestamped embeddings for every completed video scene", async () => {
+    const mediaId = await createCompletedVideo();
+
+    await enqueueJob(mediaId);
+    await waitForCompletion(`embedding-${mediaId}`);
+
+    expect(generateTextEmbedding).toHaveBeenCalledTimes(2);
+    expect(generateTextEmbedding).toHaveBeenNthCalledWith(
+      1,
+      "A person walks into a kitchen.",
+    );
+    expect(generateTextEmbedding).toHaveBeenNthCalledWith(
+      2,
+      "The person prepares a cup of tea.",
+    );
+
+    const result = await pool.query(
+      `SELECT source_type, embedding_type, chunk_index, content,
+              source_metadata, status, dimensions
+       FROM memory_embeddings
+       WHERE media_file_id = $1
+       ORDER BY chunk_index`,
+      [mediaId],
+    );
+
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows[0]).toMatchObject({
+      source_type: "video_scene",
+      embedding_type: "text",
+      chunk_index: 0,
+      content: "A person walks into a kitchen.",
+      status: "completed",
+      dimensions: 768,
+      source_metadata: {
+        source: "video_scenes",
+        sceneIndex: 0,
+        startSeconds: 0,
+        endSeconds: 10,
+        frameStorageKey: `${mediaId}/frame-000.jpg`,
+      },
+    });
+    expect(result.rows[1].source_metadata).toMatchObject({
+      sceneIndex: 1,
+      startSeconds: 10,
+      endSeconds: 20,
+      frameStorageKey: `${mediaId}/frame-001.jpg`,
+    });
   });
 
   it("skips media that does not exist", async () => {
