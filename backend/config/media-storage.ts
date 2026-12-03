@@ -26,3 +26,9 @@ export const faceCropStorageDir = path.resolve(
   process.cwd(),
   "localDB/UploadFaceCrops",
 );
+
+
+export const videoFrameStorageDir = path.resolve(
+  process.cwd(),
+  "localDB/UploadVideoFrames",
+);

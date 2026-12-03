@@ -12,10 +12,18 @@ import {
   getUserDocuments,
   getDocumentDetails,
   reprocessDocument,
+  uploadAudioMedia,
+  uploadVideoMedia,
 } from "../controllers/media.controller.js";
 
 import { upload } from "../middleware/multer.js";
 import { uploadDocuments } from "../middleware/document-multer.js";
+import {
+  uploadAudio as uploadAudioMiddleware,
+  uploadVideo as uploadVideoMiddleware,
+  validateAudioUpload,
+  validateVideoUpload,
+} from "../middleware/audio-video-multer.js";
 
 const mediaRouter = express.Router();
 
@@ -33,6 +41,21 @@ mediaRouter.post(
   "/upload/documents",
   uploadDocuments.array("documents", 10),
   uploadMultipleDocuments,
+);
+
+// Audio and video uploads
+mediaRouter.post(
+  "/upload/audio",
+  uploadAudioMiddleware.single("audio"),
+  validateAudioUpload,
+  uploadAudioMedia,
+);
+
+mediaRouter.post(
+  "/upload/video",
+  uploadVideoMiddleware.single("video"),
+  validateVideoUpload,
+  uploadVideoMedia,
 );
 
 // Document review endpoints

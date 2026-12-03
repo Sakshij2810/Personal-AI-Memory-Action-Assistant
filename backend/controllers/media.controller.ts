@@ -13,6 +13,100 @@ import { enqueueFaceProcessingJobs } from "../helpers/face.helper.js";
 import { enqueueDocumentProcessingJob, enqueueDocumentProcessingJobs } from "../helpers/document-processing.helper.js";
 import { deleteFaceCropsForMedia } from "../services/faces/face-crop.service.js";
 import { getDocumentPages, getDocumentExtractedFields, resetFailedDocumentForReprocessing } from "../services/documents/document.repository.js";
+import {
+  saveAudioVideoMetadata,
+} from "../services/audio-video/audio-video.repository.js";
+import { enqueueAudioProcessingJob } from "../helpers/audio-processing.helper.js";
+import { enqueueVideoProcessingJob } from "../helpers/video-processing.helper.js";
+
+// Audio and video uploads
+
+const uploadAudioVideo = async (
+  req: Request,
+  res: Response,
+  kind: "audio" | "video",
+) => {
+  const file = req.file;
+
+  if (!file) {
+    return res.status(400).json({
+      success: false,
+      message: `Please select a ${kind} file to upload.`,
+    });
+  }
+
+  const userId = req.user?.id;
+  const metadata = res.locals.mediaMetadata as
+    | { durationSeconds?: number }
+    | undefined;
+  const durationSeconds = metadata?.durationSeconds;
+
+  if (
+    !userId ||
+    typeof durationSeconds !== "number" ||
+    !Number.isFinite(durationSeconds)
+  ) {
+    await fs.unlink(file.path).catch(() => undefined);
+
+    return res.status(userId ? 400 : 401).json({
+      success: false,
+      message: userId
+        ? "Validated media metadata is missing."
+        : "Unauthorized",
+    });
+  }
+
+  try {
+    const media = await saveAudioVideoMetadata(kind, {
+      userId,
+      filename: file.originalname,
+      storageKey: file.filename,
+      mimeType: file.mimetype,
+      fileSize: file.size,
+      durationSeconds,
+    });
+
+    let queueResult: Promise<unknown>;
+
+    if (kind === "audio") {
+      queueResult = enqueueAudioProcessingJob(media.id, userId);
+    } else {
+      queueResult = enqueueVideoProcessingJob(media.id, userId);
+    }
+
+    const result = await Promise.allSettled([queueResult]);
+    const processingQueued = result[0].status === "fulfilled";
+
+    if (!processingQueued) {
+      console.error(
+        `Failed to enqueue ${kind} processing job for ${media.id}:`,
+        result[0].status === "rejected" ? result[0].reason : undefined,
+      );
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: `${kind === "audio" ? "Audio" : "Video"} uploaded successfully.`,
+      processingQueued,
+      [kind]: media,
+    });
+  } catch (error) {
+    await fs.unlink(file.path).catch(() => undefined);
+
+    console.error(`${kind} upload error:`, error);
+
+    return res.status(500).json({
+      success: false,
+      message: `Failed to save ${kind} metadata.`,
+    });
+  }
+};
+
+export const uploadAudioMedia = async (req: Request, res: Response) =>
+  uploadAudioVideo(req, res, "audio");
+
+export const uploadVideoMedia = async (req: Request, res: Response) =>
+  uploadAudioVideo(req, res, "video");
 
 // -------------------------------------------------------------------------- Controllers --------------------------------------------------------------------------
 

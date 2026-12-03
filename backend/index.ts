@@ -26,6 +26,7 @@ async function startServer() {
     import("./workers/embedding.worker.js"),
     import("./workers/document.worker.js"),
     import("./workers/audio.worker.js"),
+    import("./workers/video.worker.js"),
   ]);
 
   console.log("All background workers initialized.");

@@ -14,6 +14,8 @@ import sharp from "sharp";
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
 
 import app from "../app.js";
 import pool from "../config/db.js";
@@ -28,10 +30,49 @@ import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
 import { env } from "../lib/env.js";
 import { faceQueue } from "../queues/face.queue.js";
 import documentProcessingQueue from "../queues/document-processing.queue.js";
+import audioProcessingQueue from "../queues/audio-processing.queue.js";
+import videoProcessingQueue from "../queues/video-processing.queue.js";
 
 describe("Media upload integration tests", () => {
   let userId: string;
   let sessionId: string;
+
+  const createFfmpegFixture = async (
+    extension: string,
+    args: string[],
+  ): Promise<Buffer> => {
+    const directory = await fs.mkdtemp(
+      path.join(os.tmpdir(), "memosphere-media-upload-test-"),
+    );
+    const outputPath = path.join(directory, `fixture.${extension}`);
+
+    try {
+      execFileSync(
+        "ffmpeg",
+        ["-hide_banner", "-loglevel", "error", "-y", ...args, outputPath],
+        { stdio: "pipe" },
+      );
+      return await fs.readFile(outputPath);
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  };
+
+  const createAudioFixture = () =>
+    createFfmpegFixture("wav", [
+      "-f", "lavfi",
+      "-i", "sine=frequency=1000:duration=1",
+      "-c:a", "pcm_s16le",
+    ]);
+
+  const createVideoFixture = () =>
+    createFfmpegFixture("mp4", [
+      "-f", "lavfi",
+      "-i", "color=c=black:s=64x64:r=10:d=1",
+      "-an",
+      "-c:v", "mpeg4",
+      "-pix_fmt", "yuv420p",
+    ]);
 
   const createPng = async () =>
     sharp({
@@ -54,7 +95,9 @@ describe("Media upload integration tests", () => {
       | typeof mediaProcessingQueue
       | typeof imageAnalysisQueue
       | typeof faceQueue
-      | typeof documentProcessingQueue,
+      | typeof documentProcessingQueue
+      | typeof audioProcessingQueue
+      | typeof videoProcessingQueue,
     jobId: string,
   ) => {
     const job = await queue.getJob(jobId);
@@ -104,6 +147,8 @@ describe("Media upload integration tests", () => {
     await imageAnalysisQueue.waitUntilReady();
     await faceQueue.waitUntilReady();
     await documentProcessingQueue.waitUntilReady();
+    await audioProcessingQueue.waitUntilReady();
+    await videoProcessingQueue.waitUntilReady();
 
     await fs.mkdir(mediaStorageDir, { recursive: true });
     await fs.mkdir(mediaThumbnailDir, { recursive: true });
@@ -174,6 +219,12 @@ describe("Media upload integration tests", () => {
       // Remove document-processing job.
       await removeJobIfNotActive(documentProcessingQueue, `document-${media.id}`);
 
+      // Remove audio-processing job.
+      await removeJobIfNotActive(audioProcessingQueue, `audio-${media.id}`);
+
+      // Remove video-processing job.
+      await removeJobIfNotActive(videoProcessingQueue, `video-${media.id}`);
+
       // Remove original image.
       if (media.storage_key) {
         await fs.rm(path.join(mediaStorageDir, media.storage_key), {
@@ -199,6 +250,8 @@ describe("Media upload integration tests", () => {
     await imageAnalysisQueue.close();
     await faceQueue.close();
     await documentProcessingQueue.close();
+    await audioProcessingQueue.close();
+    await videoProcessingQueue.close();
 
     await bullmqRedis.quit();
     await redis.quit();
@@ -902,5 +955,176 @@ describe("Media upload integration tests", () => {
 
     expect(response.status).toBe(401);
   });
+
+
+  // ==================================================
+  // AUDIO / VIDEO UPLOAD INTEGRATION TESTS
+  // ==================================================
+
+  it("uploads valid audio, persists probed metadata, and queues audio processing", async () => {
+    const audioBuffer = await createAudioFixture();
+
+    const response = await request(app)
+      .post("/api/v1/media/upload/audio")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("audio", audioBuffer, {
+        filename: "test-audio.wav",
+        contentType: "audio/wav",
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.success).toBe(true);
+    expect(response.body.processingQueued).toBe(true);
+
+    const audio = response.body.audio;
+    expect(audio?.id).toBeDefined();
+    expect(audio?.storage_key).toBeDefined();
+
+    await expect(
+      fs.access(path.join(mediaStorageDir, audio.storage_key)),
+    ).resolves.toBeUndefined();
+
+    const dbResult = await pool.query(
+      `
+      SELECT id, user_id, mime_type, file_size, duration_seconds,
+             processing_status, audio_processing_status
+      FROM media_files
+      WHERE id = $1 AND user_id = $2
+      `,
+      [audio.id, userId],
+    );
+
+    expect(dbResult.rowCount).toBe(1);
+    expect(dbResult.rows[0]).toMatchObject({
+      user_id: userId,
+      mime_type: "audio/wav",
+      processing_status: "uploaded",
+      audio_processing_status: "pending",
+    });
+    expect(Number(dbResult.rows[0].duration_seconds)).toBeGreaterThan(0);
+    expect(Number(dbResult.rows[0].file_size)).toBe(audioBuffer.length);
+
+    const job = await audioProcessingQueue.getJob(`audio-${audio.id}`);
+    expect(job).toBeDefined();
+    expect(job?.data).toMatchObject({
+      mediaId: audio.id,
+      userId,
+    });
+
+    expect(await videoProcessingQueue.getJob(`video-${audio.id}`)).toBeUndefined();
+  });
+
+  it("uploads valid video, persists probed metadata, and queues video processing", async () => {
+    const videoBuffer = await createVideoFixture();
+
+    const response = await request(app)
+      .post("/api/v1/media/upload/video")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("video", videoBuffer, {
+        filename: "test-video.mp4",
+        contentType: "video/mp4",
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.success).toBe(true);
+    expect(response.body.processingQueued).toBe(true);
+
+    const video = response.body.video;
+    expect(video?.id).toBeDefined();
+    expect(video?.storage_key).toBeDefined();
+
+    await expect(
+      fs.access(path.join(mediaStorageDir, video.storage_key)),
+    ).resolves.toBeUndefined();
+
+    const dbResult = await pool.query(
+      `
+      SELECT id, user_id, mime_type, file_size, duration_seconds,
+             processing_status, video_processing_status
+      FROM media_files
+      WHERE id = $1 AND user_id = $2
+      `,
+      [video.id, userId],
+    );
+
+    expect(dbResult.rowCount).toBe(1);
+    expect(dbResult.rows[0]).toMatchObject({
+      user_id: userId,
+      mime_type: "video/mp4",
+      processing_status: "uploaded",
+      video_processing_status: "pending",
+    });
+    expect(Number(dbResult.rows[0].duration_seconds)).toBeGreaterThan(0);
+    expect(Number(dbResult.rows[0].file_size)).toBe(videoBuffer.length);
+
+    const job = await videoProcessingQueue.getJob(`video-${video.id}`);
+    expect(job).toBeDefined();
+    expect(job?.data).toMatchObject({
+      mediaId: video.id,
+      userId,
+    });
+
+    expect(await audioProcessingQueue.getJob(`audio-${video.id}`)).toBeUndefined();
+  });
+
+  it("rejects malformed audio and video files without creating database records", async () => {
+    const invalidBuffer = Buffer.from("not a real audio or video file");
+
+    const audioResponse = await request(app)
+      .post("/api/v1/media/upload/audio")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("audio", invalidBuffer, {
+        filename: "invalid.wav",
+        contentType: "audio/wav",
+      });
+
+    expect(audioResponse.status).toBe(400);
+
+    const videoResponse = await request(app)
+      .post("/api/v1/media/upload/video")
+      .set("Cookie", `session=${sessionId}`)
+      .attach("video", invalidBuffer, {
+        filename: "invalid.mp4",
+        contentType: "video/mp4",
+      });
+
+    expect(videoResponse.status).toBe(400);
+
+    const dbResult = await pool.query(
+      "SELECT id FROM media_files WHERE user_id = $1",
+      [userId],
+    );
+    expect(dbResult.rowCount).toBe(0);
+  });
+
+  it("requires authentication for audio and video uploads", async () => {
+    const audioBuffer = await createAudioFixture();
+    const videoBuffer = await createVideoFixture();
+
+    const audioResponse = await request(app)
+      .post("/api/v1/media/upload/audio")
+      .attach("audio", audioBuffer, {
+        filename: "unauthorized.wav",
+        contentType: "audio/wav",
+      });
+
+    expect(audioResponse.status).toBe(401);
+
+    const videoResponse = await request(app)
+      .post("/api/v1/media/upload/video")
+      .attach("video", videoBuffer, {
+        filename: "unauthorized.mp4",
+        contentType: "video/mp4",
+      });
+
+    expect(videoResponse.status).toBe(401);
+
+    const dbResult = await pool.query(
+      "SELECT id FROM media_files WHERE user_id = $1",
+      [userId],
+    );
+    expect(dbResult.rowCount).toBe(0);
+  });
+
 
 });

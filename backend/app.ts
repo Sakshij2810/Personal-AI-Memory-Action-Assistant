@@ -54,16 +54,21 @@ app.use("/api/v1/memories", isAuth, memoryRouter);
 const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   console.error("Request error:", err);
 
-  const isDocumentUpload =
-    req.originalUrl.split("?")[0] === "/api/v1/media/upload/documents";
+  const uploadPath = req.originalUrl.split("?")[0];
+  const isDocumentUpload = uploadPath === "/api/v1/media/upload/documents";
+  const isAudioUpload = uploadPath === "/api/v1/media/upload/audio";
+  const isVideoUpload = uploadPath === "/api/v1/media/upload/video";
 
   // Multer errors
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
-      res.status(413).json({
-        success: false,
-        message: "File size must not exceed 20 MB.",
-      });
+      const message = isAudioUpload
+        ? "Audio file size must not exceed 500 MB."
+        : isVideoUpload
+          ? "Video file size must not exceed 1 GB."
+          : "File size must not exceed 20 MB.";
+
+      res.status(413).json({ success: false, message });
       return;
     }
 
@@ -72,7 +77,9 @@ const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
         success: false,
         message: isDocumentUpload
           ? "You can upload a maximum of 10 documents per request."
-          : "You can upload a maximum of 20 images per request.",
+          : isAudioUpload || isVideoUpload
+            ? "You can upload a maximum of 1 audio or video file per request."
+            : "You can upload a maximum of 20 images per request.",
       });
       return;
     }
@@ -91,8 +98,10 @@ const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
 
     const supportedDocumentError =
       err.message === "Only PDF, JPEG, PNG and WEBP documents are allowed.";
+    const supportedAudioVideoError =
+      err.message === "Unsupported audio/video format.";
 
-    if (supportedImageError || supportedDocumentError) {
+    if (supportedImageError || supportedDocumentError || supportedAudioVideoError) {
       res.status(400).json({
         success: false,
         message: err.message,

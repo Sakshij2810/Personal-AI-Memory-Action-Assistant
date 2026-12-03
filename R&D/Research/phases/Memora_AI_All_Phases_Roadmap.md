@@ -708,8 +708,8 @@ FFmpeg, Python, FastAPI, Whisper or another evaluated speech-to-text service, Ge
 - [x] Extend media ingestion and validation.
 - [x] Implement video metadata extraction.
 - [x] Implement audio metadata extraction.
-- [ ] Implement video frame extraction using FFmpeg.
-- [ ] Analyse selected frames and generate descriptions.
+- [x] Implement video frame extraction using FFmpeg.
+- [x] Analyse selected frames and generate descriptions.
 - [x] Implement speech-to-text transcription.
 - [x] Store timestamped transcript segments.
 - [ ] Evaluate speaker diarization.
