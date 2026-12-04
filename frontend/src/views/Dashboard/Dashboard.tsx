@@ -6,13 +6,13 @@ interface DashboardProps {
 
 const Dashboard = ({ user }: DashboardProps) => {
   return (
-    <div className="min-h-screen bg-gray-50 p-6 md:p-8">
+    <div className="min-h-screen theme-bg-secondary p-6 md:p-8">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold">
+        <h1 className="text-2xl font-bold theme-text">
           Welcome, {user.display_name ?? "User"}
         </h1>
 
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-1 text-sm theme-text-secondary">
           Start organizing your personal memories.
         </p>
       </div>

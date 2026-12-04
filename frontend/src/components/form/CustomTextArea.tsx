@@ -21,7 +21,7 @@ const CustomTextArea = ({
 
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-semibold text-black/70 uppercase tracking-wider">
+      <label className="text-[10px] font-semibold theme-text-secondary uppercase tracking-wider">
         {label}
       </label>
 
@@ -30,7 +30,7 @@ const CustomTextArea = ({
         value={value}
         onChange={handleChange}
         rows={rows}
-        className="bg-white border-2 border-black/25 text-[#0A0A0A] text-xs rounded-lg px-2.5 py-2 outline-none focus:border-black/60 transition-colors placeholder-black/30 resize-none shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
+        className="theme-surface border-2 theme-border theme-text text-xs rounded-lg px-2.5 py-2 outline-none focus:border-current transition-colors placeholder:text-neutral-400 resize-none shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
       />
     </div>
   );

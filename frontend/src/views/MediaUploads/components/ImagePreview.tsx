@@ -8,14 +8,14 @@ interface ImagePreviewProps {
 const ImagePreview = ({ selectedImages, onRemoveImage }: ImagePreviewProps) => {
   if (selectedImages.length === 0) {
     return (
-      <div className="flex min-h-64 w-full items-center justify-center rounded-xl border border-dashed border-gray-300 bg-white text-sm text-gray-400">
+      <div className="flex min-h-64 w-full items-center justify-center rounded-xl border border-dashed theme-border-secondary theme-surface text-sm theme-text-muted">
         No image preview available.
       </div>
     );
   }
 
   return (
-    <div className="w-full rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <div className="w-full rounded-xl border theme-border theme-surface p-5 shadow-sm">
       <h2 className="mb-4 text-lg font-semibold">
         Image Preview ({selectedImages.length})
       </h2>
@@ -26,7 +26,7 @@ const ImagePreview = ({ selectedImages, onRemoveImage }: ImagePreviewProps) => {
             <img
               src={image.previewUrl}
               alt={image.file.name}
-              className="h-32 w-full rounded-lg border border-gray-200 object-cover"
+              className="h-32 w-full rounded-lg border theme-border object-cover"
             />
 
             <button
@@ -39,7 +39,7 @@ const ImagePreview = ({ selectedImages, onRemoveImage }: ImagePreviewProps) => {
               &times;
             </button>
 
-            <p className="mt-1 truncate text-xs text-gray-500">
+            <p className="mt-1 truncate text-xs theme-text-secondary">
               {image.file.name}
             </p>
           </div>

@@ -21,6 +21,7 @@ import PeopleDirectory from "./views/People/PeopleDirectory";
 import MemoryChat from "./views/MemoryChat/MemoryChat";
 import DocumentIntelligence from "./views/DocumentIntelligence/DocumentIntelligence";
 import MediaLibrary from "./views/MediaLibrary/MediaLibrary";
+import { useTheme } from "./contexts/ThemeContext";
 
 // ---------------------------- PersonGallery Route ----------------------------
 function PersonGalleryRoute() {
@@ -39,6 +40,7 @@ function PersonGalleryRoute() {
 // ---------------------------- App Route ----------------------------
 
 function App() {
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -49,7 +51,7 @@ function App() {
 
   if (isError && location.pathname !== "/") {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center theme-bg theme-text">
         <p className="text-red-500">
           Unable to verify your session. Please refresh the page.
         </p>
@@ -60,7 +62,7 @@ function App() {
   if (isPending) {
     return (
       <div className="fixed top-0 left-0 w-full z-[9999]">
-        <div className="h-1 bg-black animate-pulse w-full" />
+        <div className="h-1 theme-accent animate-pulse w-full" />
       </div>
     );
   }
@@ -72,7 +74,7 @@ function App() {
         richColors
         closeButton
         duration={3000}
-        theme="dark"
+        theme={theme}
       />
 
       <Routes>

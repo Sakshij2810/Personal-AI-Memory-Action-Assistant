@@ -114,16 +114,16 @@ const ImageGallery = () => {
 
   return (
     <>
-      <div className="min-h-screen bg-gray-50 p-5 md:p-8">
+      <div className="min-h-screen theme-bg-secondary p-5 md:p-8">
         <div className="mx-auto max-w-7xl">
           {/* Header */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-bold theme-text">
                 Your Memories
               </h1>
 
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 text-sm theme-text-secondary">
                 All your photos, organized in one place.
               </p>
             </div>
@@ -139,7 +139,7 @@ const ImageGallery = () => {
             <div className="relative w-full sm:max-w-sm">
               <FiSearch
                 size={18}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 theme-text-muted"
               />
 
               <CustomInputField
@@ -150,7 +150,7 @@ const ImageGallery = () => {
               />
             </div>
 
-            <p className="text-sm text-gray-500">
+            <p className="text-sm theme-text-secondary">
               {filteredImages.length} of {images.length} photos
             </p>
           </div>
@@ -161,13 +161,13 @@ const ImageGallery = () => {
               {Array.from({ length: 10 }).map((_, index) => (
                 <div
                   key={index}
-                  className="animate-pulse overflow-hidden rounded-xl bg-white"
+                  className="animate-pulse overflow-hidden rounded-xl theme-surface"
                 >
-                  <div className="aspect-square bg-gray-200" />
+                  <div className="aspect-square theme-bg-tertiary" />
 
                   <div className="space-y-2 p-3">
-                    <div className="h-3 w-3/4 rounded bg-gray-200" />
-                    <div className="h-3 w-1/2 rounded bg-gray-100" />
+                    <div className="h-3 w-3/4 rounded theme-bg-tertiary" />
+                    <div className="h-3 w-1/2 rounded theme-bg-tertiary" />
                   </div>
                 </div>
               ))}
@@ -176,14 +176,14 @@ const ImageGallery = () => {
 
           {/* Error state */}
           {isError && images.length === 0 && (
-            <div className="rounded-xl border border-red-100 bg-white p-10 text-center">
+            <div className="rounded-xl border border-red-100 theme-surface p-10 text-center">
               <p className="text-sm text-red-500">
                 Unable to load your images.
               </p>
 
               <button
                 onClick={handleRefresh}
-                className="mt-4 rounded-lg bg-gray-900 px-4 py-2 text-sm text-white hover:bg-gray-700"
+                className="mt-4 rounded-lg theme-accent px-4 py-2 text-sm text-white hover:opacity-90"
               >
                 Try again
               </button>
@@ -192,14 +192,14 @@ const ImageGallery = () => {
 
           {/* Empty state */}
           {!isPending && !isError && images.length === 0 && (
-            <div className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-20 text-center">
-              <FiImage className="mx-auto mb-4 text-4xl text-gray-300" />
+            <div className="rounded-xl border border-dashed theme-border theme-surface px-5 py-20 text-center">
+              <FiImage className="mx-auto mb-4 text-4xl theme-text-muted" />
 
-              <h2 className="text-lg font-semibold text-gray-800">
+              <h2 className="text-lg font-semibold theme-text">
                 No memories yet
               </h2>
 
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm theme-text-secondary">
                 Upload your first photos to start building your memory library.
               </p>
             </div>
@@ -210,7 +210,7 @@ const ImageGallery = () => {
             !isError &&
             images.length > 0 &&
             filteredImages.length === 0 && (
-              <div className="rounded-xl bg-white p-12 text-center text-sm text-gray-500">
+              <div className="rounded-xl theme-surface p-12 text-center text-sm theme-text-secondary">
                 No images match "{search}".
               </div>
             )}
@@ -221,7 +221,7 @@ const ImageGallery = () => {
               {filteredImages.map((image) => (
                 <div
                   key={image.id}
-                  className="group relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                  className="group relative overflow-hidden rounded-xl border theme-border theme-surface shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                 >
                   {/* Image preview */}
                   <button
@@ -229,7 +229,7 @@ const ImageGallery = () => {
                     onClick={() => setActiveImage(image)}
                     className="block w-full text-left"
                   >
-                    <div className="aspect-square overflow-hidden bg-gray-100">
+                    <div className="aspect-square overflow-hidden theme-bg-tertiary">
                       <img
                         src={
                           image.processing_status === "completed"
@@ -244,11 +244,11 @@ const ImageGallery = () => {
                     </div>
 
                     <div className="p-3">
-                      <p className="truncate text-sm font-medium text-gray-800">
+                      <p className="truncate text-sm font-medium theme-text">
                         {image.filename}
                       </p>
 
-                      <p className="mt-1 text-xs text-gray-400">
+                      <p className="mt-1 text-xs theme-text-muted">
                         {new Date(image.uploaded_at).toLocaleDateString()}
                       </p>
 
@@ -277,7 +277,7 @@ const ImageGallery = () => {
                     disabled={isDeleting}
                     title="Delete image"
                     aria-label={`Delete ${image.filename}`}
-                    className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-white text-red-500 shadow-md transition hover:bg-red-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100"
+                    className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full theme-surface text-red-500 shadow-md transition hover:bg-red-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <FiTrash2 size={16} />
                   </button>
@@ -288,7 +288,7 @@ const ImageGallery = () => {
                     onClick={() => setActiveImage(image)}
                     title="View image details"
                     aria-label={`View ${image.filename} details`}
-                    className="absolute right-14 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-white text-red-500 shadow-md transition hover:bg-red-500 hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
+                    className="absolute right-14 top-2 flex h-9 w-9 items-center justify-center rounded-full theme-surface text-red-500 shadow-md transition hover:bg-red-500 hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <FiEye size={16} />
                   </button>

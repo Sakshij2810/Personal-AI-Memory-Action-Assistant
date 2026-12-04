@@ -1,12 +1,12 @@
 import {
   FiUsers,
   FiUserCheck,
-  FiCalendar,
+  // FiCalendar,
   FiMessageCircle,
   FiFileText,
   FiImage,
-  FiGitBranch,
-  FiCheckSquare,
+  // FiGitBranch,
+  // FiCheckSquare,
   FiFilm,
 } from "react-icons/fi";
 
@@ -25,36 +25,36 @@ export const NAV_ITEMS = [
     path: REACT_APP_NAV_ROUTES.people_directory,
     comingSoon: false,
   },
-  {
-    icon: FiCalendar,
-    label: "Event & Memory Organizer",
-    path: REACT_APP_NAV_ROUTES.event_organizer,
-    comingSoon: true,
-  },
+  // {
+  //   icon: FiCalendar,
+  //   label: "Event & Memory Organizer",
+  //   path: REACT_APP_NAV_ROUTES.event_organizer,
+  //   comingSoon: true,
+  // },
   {
     icon: FiMessageCircle,
     label: "Memory Chat",
     path: REACT_APP_NAV_ROUTES.memory_search,
     comingSoon: false,
   },
-  {
-    icon: FiImage,
-    label: "Album & Collection Creator",
-    path: REACT_APP_NAV_ROUTES.album_creator,
-    comingSoon: true,
-  },
-  {
-    icon: FiGitBranch,
-    label: "Personal Memory Insights",
-    path: REACT_APP_NAV_ROUTES.memory_insights,
-    comingSoon: true,
-  },
-  {
-    icon: FiCheckSquare,
-    label: "Personal Task Assistant",
-    path: REACT_APP_NAV_ROUTES.task_assistant,
-    comingSoon: true,
-  },
+  // {
+  //   icon: FiImage,
+  //   label: "Album & Collection Creator",
+  //   path: REACT_APP_NAV_ROUTES.album_creator,
+  //   comingSoon: true,
+  // },
+  // {
+  //   icon: FiGitBranch,
+  //   label: "Personal Memory Insights",
+  //   path: REACT_APP_NAV_ROUTES.memory_insights,
+  //   comingSoon: true,
+  // },
+  // {
+  //   icon: FiCheckSquare,
+  //   label: "Personal Task Assistant",
+  //   path: REACT_APP_NAV_ROUTES.task_assistant,
+  //   comingSoon: true,
+  // },
 ] as const;
 
 export const STORAGE_ITEMS = [

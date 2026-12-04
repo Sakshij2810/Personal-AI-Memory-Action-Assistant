@@ -7,6 +7,7 @@ import {
   FiChevronDown,
 } from "react-icons/fi";
 
+import Button from "../../components/form/Button";
 import { useFaceGroups } from "../../hooks/useFaceGroups";
 import { useConfirmPerson } from "../../hooks/useConfirmPerson";
 
@@ -179,9 +180,9 @@ const PeopleRecognition = () => {
   const renderGroupPhoto = (member: ReviewableFace) => (
     <div
       key={member.faceId}
-      className="overflow-hidden rounded-xl border border-gray-200 bg-white"
+      className="overflow-hidden rounded-xl border theme-border theme-surface"
     >
-      <div className="aspect-[4/3] overflow-hidden bg-gray-100">
+      <div className="aspect-[4/3] overflow-hidden theme-bg-tertiary">
         <img
           src={getOriginalImageUrl(member.mediaFileId)}
           alt={`Photo containing face ${member.faceNumber}`}
@@ -192,14 +193,16 @@ const PeopleRecognition = () => {
       </div>
 
       <div className="p-3">
-        <p className="truncate text-xs font-medium text-gray-800">
+        <p className="truncate text-xs font-medium theme-text">
           {member.filename}
         </p>
 
-        <p className="mt-1 text-xs text-gray-400">Face #{member.faceNumber}</p>
+        <p className="mt-1 text-xs theme-text-muted">
+          Face #{member.faceNumber}
+        </p>
 
         {"maxSimilarityToGroup" in member && (
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs theme-text-secondary">
             Similarity: {(member.maxSimilarityToGroup * 100).toFixed(1)}%
           </p>
         )}
@@ -208,31 +211,27 @@ const PeopleRecognition = () => {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 p-5 md:p-8">
+    <div className="min-h-screen theme-bg-secondary p-5 md:p-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <FiUsers className="text-gray-700" size={22} />
-              <h1 className="text-2xl font-bold text-gray-900">
+              <FiUsers className="theme-text-secondary" size={22} />
+              <h1 className="text-2xl font-bold theme-text">
                 People Recognition
               </h1>
             </div>
 
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm theme-text-secondary">
               Review faces that may belong to the same person. You decide who
               they are.
             </p>
           </div>
 
-          <button
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800 disabled:opacity-50"
-          >
+          <Button onClick={() => void refetch()} disabled={isFetching}>
             <FiRefreshCw className={isFetching ? "animate-spin" : ""} />
             Refresh groups
-          </button>
+          </Button>
         </div>
 
         {submitSuccess && (
@@ -251,10 +250,10 @@ const PeopleRecognition = () => {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-xl border border-gray-200 bg-white p-5"
+                className="rounded-xl border theme-border theme-surface p-5"
               >
-                <p className="text-sm text-gray-500">{stat.label}</p>
-                <p className="mt-2 text-2xl font-bold text-gray-900">
+                <p className="text-sm theme-text-secondary">{stat.label}</p>
+                <p className="mt-2 text-2xl font-bold theme-text">
                   {stat.value}
                 </p>
               </div>
@@ -262,12 +261,12 @@ const PeopleRecognition = () => {
           </div>
         )}
 
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border theme-border theme-surface p-4">
           <div>
-            <p className="text-sm font-semibold text-gray-800">
+            <p className="text-sm font-semibold theme-text">
               Similarity threshold
             </p>
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs theme-text-secondary">
               Higher values produce stricter candidate groups.
             </p>
           </div>
@@ -283,14 +282,14 @@ const PeopleRecognition = () => {
                 setSubmitError("");
                 setSubmitSuccess("");
               }}
-              className="appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-3 pr-9 text-sm text-gray-800 outline-none focus:border-gray-500"
+              className="appearance-none rounded-lg border theme-border theme-surface py-2 pl-3 pr-9 text-sm theme-text outline-none focus:border-[var(--border-strong)]"
             >
               <option value={0.3}>30% — More matches</option>
               <option value={0.45}>45% — Balanced</option>
               <option value={0.6}>60% — Strict</option>
             </select>
 
-            <FiChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <FiChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 theme-text-muted" />
           </div>
         </div>
 
@@ -299,14 +298,14 @@ const PeopleRecognition = () => {
             {Array.from({ length: 3 }).map((_, index) => (
               <div
                 key={index}
-                className="animate-pulse rounded-xl border border-gray-200 bg-white p-4"
+                className="animate-pulse rounded-xl border theme-border theme-surface p-4"
               >
-                <div className="mb-4 h-5 w-32 rounded bg-gray-200" />
+                <div className="mb-4 h-5 w-32 rounded theme-bg-tertiary" />
                 <div className="grid grid-cols-3 gap-3">
                   {Array.from({ length: 3 }).map((_, imageIndex) => (
                     <div
                       key={imageIndex}
-                      className="aspect-square rounded-lg bg-gray-200"
+                      className="aspect-square rounded-lg theme-bg-tertiary"
                     />
                   ))}
                 </div>
@@ -316,17 +315,17 @@ const PeopleRecognition = () => {
         )}
 
         {isError && (
-          <div className="rounded-xl border border-red-100 bg-white p-10 text-center">
+          <div className="rounded-xl border border-red-100 theme-surface p-10 text-center">
             <FiAlertCircle className="mx-auto mb-3 text-3xl text-red-500" />
-            <p className="font-semibold text-gray-800">
+            <p className="font-semibold theme-text">
               Unable to load face groups
             </p>
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm theme-text-secondary">
               Please check your backend and try again.
             </p>
             <button
               onClick={() => void refetch()}
-              className="mt-5 rounded-lg bg-black px-4 py-2 text-sm text-white"
+              className="mt-5 rounded-lg theme-accent px-4 py-2 text-sm text-white"
             >
               Try again
             </button>
@@ -338,12 +337,12 @@ const PeopleRecognition = () => {
           data &&
           data.groups.length === 0 &&
           data.ungrouped.length === 0 && (
-            <div className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-20 text-center">
-              <FiImage className="mx-auto mb-4 text-4xl text-gray-300" />
-              <h2 className="text-lg font-semibold text-gray-800">
+            <div className="rounded-xl border border-dashed theme-border theme-surface px-5 py-20 text-center">
+              <FiImage className="mx-auto mb-4 text-4xl theme-text-muted" />
+              <h2 className="text-lg font-semibold theme-text">
                 No candidate groups found
               </h2>
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm theme-text-secondary">
                 Upload more photographs containing faces to discover potential
                 matches.
               </p>
@@ -353,10 +352,10 @@ const PeopleRecognition = () => {
         {!isPending && !isError && data && data.groups.length > 0 && (
           <>
             <div className="mb-4">
-              <h2 className="text-lg font-semibold text-gray-900">
+              <h2 className="text-lg font-semibold theme-text">
                 Unknown people
               </h2>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 text-sm theme-text-secondary">
                 {data.groupCount} candidate groups found. These groups have not
                 been assigned identities.
               </p>
@@ -383,14 +382,14 @@ const PeopleRecognition = () => {
                       setSubmitError("");
                       setSubmitSuccess("");
                     }}
-                    className="rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                    className="rounded-xl border theme-border theme-surface p-4 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md"
                   >
                     <div className="mb-4 flex items-center justify-between gap-2">
                       <div>
-                        <p className="font-semibold text-gray-900">
+                        <p className="font-semibold theme-text">
                           Unknown Person {index + 1}
                         </p>
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs theme-text-secondary">
                           {group.faceCount} faces · {group.photoCount} photos
                         </p>
                       </div>
@@ -401,7 +400,7 @@ const PeopleRecognition = () => {
                     </div>
 
                     <div className="flex justify-center">
-                      <div className="h-32 w-32 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                      <div className="h-32 w-32 overflow-hidden rounded-xl border theme-border theme-bg-tertiary">
                         {representative && (
                           <img
                             src={getFaceImageUrl(representative)}
@@ -414,7 +413,7 @@ const PeopleRecognition = () => {
                       </div>
                     </div>
 
-                    <p className="mt-4 text-xs font-medium text-gray-500">
+                    <p className="mt-4 text-xs font-medium theme-text-secondary">
                       Review group →
                     </p>
                   </button>
@@ -434,15 +433,15 @@ const PeopleRecognition = () => {
             role="dialog"
             aria-modal="true"
             aria-label={selectedReview.title}
-            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-5 md:p-7"
+            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl theme-surface p-5 md:p-7"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold text-gray-900">
+                <h2 className="text-xl font-bold theme-text">
                   {selectedReview.title}
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm theme-text-secondary">
                   {selectedReview.faceCount} faces across{" "}
                   {selectedReview.photoCount} photographs
                 </p>
@@ -452,7 +451,7 @@ const PeopleRecognition = () => {
                 onClick={closeModal}
                 disabled={isSubmitting}
                 aria-label="Close review"
-                className="rounded-lg px-3 py-1 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+                className="rounded-lg px-3 py-1 theme-text-secondary hover:theme-bg-tertiary disabled:opacity-50"
               >
                 ✕
               </button>
@@ -470,11 +469,11 @@ const PeopleRecognition = () => {
 
             <form
               onSubmit={handleConfirmPerson}
-              className="border-t border-gray-200 pt-5"
+              className="border-t theme-border pt-5"
             >
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                  <label className="mb-2 block text-sm font-medium theme-text-secondary">
                     Who is this person?
                   </label>
 
@@ -485,7 +484,7 @@ const PeopleRecognition = () => {
                       setSubmitError("");
                     }}
                     disabled={isPeoplePending || isSubmitting}
-                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-800 outline-none focus:border-gray-600 disabled:cursor-not-allowed disabled:bg-gray-100"
+                    className="w-full rounded-lg border theme-border theme-surface px-4 py-3 text-sm theme-text outline-none focus:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:theme-bg-tertiary"
                   >
                     <option value="">+ Create new person</option>
 
@@ -497,7 +496,7 @@ const PeopleRecognition = () => {
                   </select>
 
                   {selectedPerson && (
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs theme-text-secondary">
                       This face will be added to {selectedPerson.name}'s
                       existing group.
                     </p>
@@ -505,7 +504,7 @@ const PeopleRecognition = () => {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                  <label className="mb-2 block text-sm font-medium theme-text-secondary">
                     Relationship
                   </label>
 
@@ -514,7 +513,7 @@ const PeopleRecognition = () => {
                       type="text"
                       value={selectedPerson.relationship || ""}
                       readOnly
-                      className="w-full cursor-not-allowed rounded-lg border border-gray-300 bg-gray-100 px-4 py-3 text-sm text-gray-600"
+                      className="w-full cursor-not-allowed rounded-lg border theme-border theme-bg-tertiary px-4 py-3 text-sm theme-text-secondary"
                     />
                   ) : (
                     <CustomInputField
@@ -557,7 +556,7 @@ const PeopleRecognition = () => {
                   type="button"
                   onClick={closeModal}
                   disabled={isSubmitting}
-                  className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  className="rounded-lg border theme-border px-5 py-2.5 text-sm font-medium theme-text-secondary theme-hover disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -568,7 +567,7 @@ const PeopleRecognition = () => {
                     isSubmitting ||
                     (selectedPersonId ? !selectedPerson : !personName.trim())
                   }
-                  className="rounded-lg bg-black px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg theme-accent px-5 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSubmitting
                     ? "Saving..."
@@ -585,11 +584,11 @@ const PeopleRecognition = () => {
       {!isPending && !isError && data && data.ungrouped.length > 0 && (
         <section className="mt-10">
           <div className="mb-4">
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="text-lg font-semibold theme-text">
               Individual faces
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm theme-text-secondary">
               {data.ungrouped.length} faces that haven't been grouped with other
               faces. You can identify them individually.
             </p>
@@ -613,20 +612,20 @@ const PeopleRecognition = () => {
                   setSubmitError("");
                   setSubmitSuccess("");
                 }}
-                className="rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                className="rounded-xl border theme-border theme-surface p-4 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-gray-900">
+                  <p className="text-sm font-semibold theme-text">
                     Unknown Face {index + 1}
                   </p>
 
-                  <span className="rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-600">
+                  <span className="rounded-full theme-bg-tertiary px-2 py-1 text-xs theme-text-secondary">
                     Unassigned
                   </span>
                 </div>
 
                 <div className="flex justify-center">
-                  <div className="h-32 w-32 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                  <div className="h-32 w-32 overflow-hidden rounded-xl border theme-border theme-bg-tertiary">
                     <img
                       src={getFaceImageUrl(face)}
                       alt={`Unassigned face ${index + 1}`}
@@ -637,11 +636,11 @@ const PeopleRecognition = () => {
                   </div>
                 </div>
 
-                <p className="mt-3 truncate text-xs text-gray-500">
+                <p className="mt-3 truncate text-xs theme-text-secondary">
                   {face.filename}
                 </p>
 
-                <p className="mt-2 text-xs font-medium text-gray-600">
+                <p className="mt-2 text-xs font-medium theme-text-secondary">
                   Identify person →
                 </p>
               </button>

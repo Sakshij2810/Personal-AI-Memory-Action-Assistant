@@ -54,18 +54,18 @@ const Popup = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative flex max-h-[85vh] w-full ${maxWidth} flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-200`}
+        className={`relative flex max-h-[85vh] w-full ${maxWidth} flex-col overflow-hidden rounded-2xl theme-border theme-surface shadow-2xl animate-in fade-in zoom-in-95 duration-200`}
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-gray-100 bg-white px-6 py-5">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b theme-border theme-surface px-6 py-5">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-gray-900">
+            <h2 id={titleId} className="text-lg font-semibold theme-text">
               {title}
             </h2>
 
             {description && (
-              <p className="mt-1 truncate text-sm text-gray-500">
+              <p className="mt-1 truncate text-sm theme-text-secondary">
                 {description}
               </p>
             )}
@@ -75,7 +75,7 @@ const Popup = ({
             type="button"
             onClick={onClose}
             aria-label="Close popup"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg theme-text-muted transition theme-hover"
           >
             <FiX size={20} />
           </button>

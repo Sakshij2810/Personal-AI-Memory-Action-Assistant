@@ -201,14 +201,14 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-5 md:p-8">
+    <div className="min-h-screen theme-bg-secondary p-5 md:p-8">
       <div className="mx-auto max-w-7xl">
         {/* Header actions */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+            className="flex items-center gap-2 rounded-lg border theme-border theme-surface px-4 py-2.5 text-sm font-medium theme-text-secondary hover:theme-bg-tertiary"
           >
             <FiArrowLeft />
             Back to people
@@ -218,7 +218,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
             type="button"
             onClick={() => void refetch()}
             disabled={isFetching}
-            className="flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg theme-accent px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
           >
             <FiRefreshCw className={isFetching ? "animate-spin" : ""} />
             Refresh
@@ -227,12 +227,12 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
 
         {/* Loading */}
         {isPending && (
-          <div className="animate-pulse rounded-xl border border-gray-200 bg-white p-8">
-            <div className="h-7 w-40 rounded bg-gray-200" />
-            <div className="mt-3 h-4 w-56 rounded bg-gray-200" />
+          <div className="animate-pulse rounded-xl border theme-border theme-surface p-8">
+            <div className="h-7 w-40 rounded theme-bg-tertiary" />
+            <div className="mt-3 h-4 w-56 rounded theme-bg-tertiary" />
             <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 3 }).map((_, index) => (
-                <div key={index} className="h-64 rounded-xl bg-gray-200" />
+                <div key={index} className="h-64 rounded-xl theme-bg-tertiary" />
               ))}
             </div>
           </div>
@@ -240,17 +240,17 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
 
         {/* Error */}
         {isError && (
-          <div className="rounded-xl border border-red-100 bg-white p-10 text-center">
+          <div className="rounded-xl border border-red-100 theme-surface p-10 text-center">
             <FiAlertCircle className="mx-auto mb-3 text-3xl text-red-500" />
 
-            <p className="font-semibold text-gray-800">
+            <p className="font-semibold theme-text">
               Unable to load this person's gallery
             </p>
 
             <button
               type="button"
               onClick={() => void refetch()}
-              className="mt-5 rounded-lg bg-black px-4 py-2 text-sm text-white"
+              className="mt-5 rounded-lg theme-accent px-4 py-2 text-sm text-white"
             >
               Try again
             </button>
@@ -261,14 +261,14 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
         {!isPending && !isError && data && (
           <>
             {/* Person information */}
-            <div className="mb-6 rounded-xl border border-gray-200 bg-white p-6">
+            <div className="mb-6 rounded-xl border theme-border theme-surface p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-bold text-gray-900">
+                  <h1 className="text-2xl font-bold theme-text">
                     {data.person.name}
                   </h1>
 
-                  <p className="mt-2 text-sm text-gray-500">
+                  <p className="mt-2 text-sm theme-text-secondary">
                     {data.person.faceCount} detected faces across{" "}
                     {data.person.photoCount} photographs
                   </p>
@@ -278,7 +278,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                   <button
                     type="button"
                     onClick={() => setSelectionMode(true)}
-                    className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    className="flex items-center gap-2 rounded-lg border theme-border-secondary theme-surface px-4 py-2.5 text-sm font-medium theme-text-secondary hover:theme-bg-tertiary"
                   >
                     <FiScissors />
                     Split person
@@ -288,14 +288,14 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
 
               {/* Selection toolbar */}
               {selectionMode && (
-                <div className="mt-6 border-t border-gray-100 pt-5">
+                <div className="mt-6 border-t theme-border pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="font-semibold text-gray-800">
+                      <p className="font-semibold theme-text">
                         Select faces to move
                       </p>
 
-                      <p className="mt-1 text-sm text-gray-500">
+                      <p className="mt-1 text-sm theme-text-secondary">
                         Selected faces will become a new person.
                       </p>
                     </div>
@@ -312,7 +312,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                       <button
                         type="button"
                         onClick={clearSelection}
-                        className="text-sm font-medium text-gray-500 hover:text-gray-700"
+                        className="text-sm font-medium theme-text-secondary hover:theme-text-secondary"
                       >
                         Clear
                       </button>
@@ -320,7 +320,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-sm font-medium text-gray-700">
+                    <p className="text-sm font-medium theme-text-secondary">
                       {selectedFaceIds.length} faces selected
                     </p>
 
@@ -328,7 +328,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                       <button
                         type="button"
                         onClick={exitSelectionMode}
-                        className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                        className="rounded-lg border theme-border px-4 py-2 text-sm font-medium theme-text-secondary hover:theme-bg-tertiary"
                       >
                         Cancel
                       </button>
@@ -343,7 +343,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                           setErrorMessage("");
                           setShowSplitDialog(true);
                         }}
-                        className="flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex items-center gap-2 rounded-lg theme-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <FiScissors />
                         Split selected
@@ -356,10 +356,10 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
 
             {/* Empty state */}
             {data.faces.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-20 text-center">
-                <FiImage className="mx-auto mb-4 text-4xl text-gray-300" />
+              <div className="rounded-xl border border-dashed theme-border-secondary theme-surface px-5 py-20 text-center">
+                <FiImage className="mx-auto mb-4 text-4xl theme-text-muted" />
 
-                <h2 className="text-lg font-semibold text-gray-800">
+                <h2 className="text-lg font-semibold theme-text">
                   No photographs found
                 </h2>
               </div>
@@ -376,15 +376,15 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                           toggleFaceSelection(face.faceId);
                         }
                       }}
-                      className={`overflow-hidden rounded-xl border bg-white transition ${
+                      className={`overflow-hidden rounded-xl border theme-surface transition ${
                         selectionMode ? "cursor-pointer" : ""
                       } ${
                         isSelected
                           ? "border-blue-500 ring-2 ring-blue-100"
-                          : "border-gray-200"
+                          : "theme-border"
                       }`}
                     >
-                      <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
+                      <div className="relative aspect-[4/3] overflow-hidden theme-bg-tertiary">
                         <img
                           src={getThumbnailUrl(face.mediaFileId)}
                           alt={face.filename}
@@ -399,7 +399,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                               className={`flex h-7 w-7 items-center justify-center rounded-full border-2 ${
                                 isSelected
                                   ? "border-blue-600 bg-blue-600 text-white"
-                                  : "border-white bg-white/90 text-transparent"
+                                  : "border-white theme-surface/90 text-transparent"
                               }`}
                             >
                               {isSelected && <FiCheck size={16} />}
@@ -409,7 +409,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                       </div>
 
                       <div className="flex items-center gap-4 p-4">
-                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-100">
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border theme-border theme-bg-tertiary">
                           <img
                             src={getFaceCropUrl(face.cropUrl)}
                             alt={`Face ${face.faceNumber}`}
@@ -420,29 +420,29 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-gray-800">
+                          <p className="truncate text-sm font-semibold theme-text">
                             {face.filename}
                           </p>
 
-                          <p className="mt-1 text-xs text-gray-500">
+                          <p className="mt-1 text-xs theme-text-secondary">
                             Face #{face.faceNumber}
                           </p>
 
-                          <p className="mt-1 text-xs text-gray-400">
+                          <p className="mt-1 text-xs theme-text-muted">
                             {new Date(face.uploadedAt).toLocaleDateString()}
                           </p>
                         </div>
                       </div>
 
                       {!selectionMode && (
-                        <div className="flex gap-2 border-t border-gray-100 px-4 py-3">
+                        <div className="flex gap-2 border-t theme-border px-4 py-3">
                           <button
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
                               openMoveDialog(face.faceId);
                             }}
-                            className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                            className="flex flex-1 items-center justify-center gap-2 rounded-lg border theme-border px-3 py-2 text-sm font-medium theme-text-secondary hover:theme-bg-tertiary"
                           >
                             <FiArrowRight />
                             Move
@@ -472,23 +472,23 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
 
       {/* Split dialog */}
       {showSplitDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center theme-accent/50 p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="split-person-title"
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-2xl theme-surface p-6 shadow-xl"
           >
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2
                   id="split-person-title"
-                  className="text-xl font-bold text-gray-900"
+                  className="text-xl font-bold theme-text"
                 >
                   Create new person
                 </h2>
 
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm theme-text-secondary">
                   Move {selectedFaceIds.length} selected faces into a new
                   person.
                 </p>
@@ -501,7 +501,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                   setErrorMessage("");
                 }}
                 disabled={splitMutation.isPending}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                className="rounded-lg p-2 theme-text-muted hover:theme-bg-tertiary hover:theme-text-secondary"
               >
                 <FiX size={20} />
               </button>
@@ -509,7 +509,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
 
             <label
               htmlFor="new-person-name"
-              className="mb-2 block text-sm font-medium text-gray-700"
+              className="mb-2 block text-sm font-medium theme-text-secondary"
             >
               New person's name
             </label>
@@ -525,7 +525,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
               maxLength={100}
               placeholder="Enter person's name"
               disabled={splitMutation.isPending}
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black focus:ring-2 focus:ring-gray-100 disabled:bg-gray-100"
+              className="w-full rounded-lg border theme-border-secondary px-4 py-3 text-sm outline-none focus:border-[var(--border-strong)] focus:ring-2 focus:ring-[var(--border-strong)] disabled:theme-bg-tertiary"
             />
 
             {errorMessage && (
@@ -543,7 +543,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                   setErrorMessage("");
                 }}
                 disabled={splitMutation.isPending}
-                className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-lg border theme-border px-4 py-2.5 text-sm font-medium theme-text-secondary hover:theme-bg-tertiary disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -556,7 +556,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                   !newPersonName.trim() ||
                   selectedFaceIds.length === 0
                 }
-                className="flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg theme-accent px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {splitMutation.isPending ? (
                   <>
@@ -577,23 +577,23 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
 
       {/* Move face dialog */}
       {faceToMove && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center theme-accent/50 p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="move-face-title"
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-2xl theme-surface p-6 shadow-xl"
           >
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2
                   id="move-face-title"
-                  className="text-xl font-bold text-gray-900"
+                  className="text-xl font-bold theme-text"
                 >
                   Move individual face
                 </h2>
 
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm theme-text-secondary">
                   Move this face from {data?.person.name} to another confirmed
                   person.
                 </p>
@@ -603,19 +603,19 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                 type="button"
                 onClick={closeMoveDialog}
                 disabled={moveMutation.isPending}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                className="rounded-lg p-2 theme-text-muted hover:theme-bg-tertiary hover:theme-text-secondary"
               >
                 <FiX size={20} />
               </button>
             </div>
 
             {availablePeople.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-gray-300 p-5 text-center">
-                <FiUsers className="mx-auto mb-2 text-2xl text-gray-400" />
-                <p className="text-sm font-medium text-gray-700">
+              <div className="rounded-lg border border-dashed theme-border-secondary p-5 text-center">
+                <FiUsers className="mx-auto mb-2 text-2xl theme-text-muted" />
+                <p className="text-sm font-medium theme-text-secondary">
                   No other confirmed people
                 </p>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs theme-text-secondary">
                   Confirm another person before moving this face.
                 </p>
               </div>
@@ -623,7 +623,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
               <>
                 <label
                   htmlFor="target-person"
-                  className="mb-2 block text-sm font-medium text-gray-700"
+                  className="mb-2 block text-sm font-medium theme-text-secondary"
                 >
                   Destination person
                 </label>
@@ -636,7 +636,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                     setMoveError("");
                   }}
                   disabled={moveMutation.isPending}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-black focus:ring-2 focus:ring-gray-100 disabled:bg-gray-100"
+                  className="w-full rounded-lg border theme-border-secondary theme-surface px-4 py-3 text-sm outline-none focus:border-[var(--border-strong)] focus:ring-2 focus:ring-[var(--border-strong)] disabled:theme-bg-tertiary"
                 >
                   <option value="">Select a person</option>
 
@@ -647,7 +647,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                   ))}
                 </select>
 
-                <p className="mt-3 text-xs text-gray-500">
+                <p className="mt-3 text-xs theme-text-secondary">
                   The face will be removed from the current person and added to
                   the selected person.
                 </p>
@@ -666,7 +666,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                 type="button"
                 onClick={closeMoveDialog}
                 disabled={moveMutation.isPending}
-                className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-lg border theme-border px-4 py-2.5 text-sm font-medium theme-text-secondary hover:theme-bg-tertiary disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -679,7 +679,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                   !targetPersonId ||
                   availablePeople.length === 0
                 }
-                className="flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg theme-accent px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {moveMutation.isPending ? (
                   <>
@@ -700,23 +700,23 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
 
       {/* Remove face dialog */}
       {faceToRemove && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center theme-accent/50 p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="remove-face-title"
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-2xl theme-surface p-6 shadow-xl"
           >
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2
                   id="remove-face-title"
-                  className="text-xl font-bold text-gray-900"
+                  className="text-xl font-bold theme-text"
                 >
                   Remove face?
                 </h2>
 
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm theme-text-secondary">
                   This will remove the face from {data?.person.name}.
                 </p>
               </div>
@@ -725,7 +725,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                 type="button"
                 onClick={closeRemoveDialog}
                 disabled={removeMutation.isPending}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                className="rounded-lg p-2 theme-text-muted hover:theme-bg-tertiary hover:theme-text-secondary"
               >
                 <FiX size={20} />
               </button>
@@ -758,7 +758,7 @@ const PersonGallery = ({ personId, onBack }: PersonGalleryProps) => {
                 type="button"
                 onClick={closeRemoveDialog}
                 disabled={removeMutation.isPending}
-                className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-lg border theme-border px-4 py-2.5 text-sm font-medium theme-text-secondary hover:theme-bg-tertiary disabled:opacity-50"
               >
                 Cancel
               </button>

@@ -22,14 +22,14 @@ const CustomButton = ({
   ...props
 }: ButtonProps) => {
   const baseStyles =
-    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-black/20 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-current/20 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50";
 
   const variants = {
-    primary: "bg-black text-white shadow-sm hover:bg-gray-800",
-    secondary: "bg-gray-100 text-gray-900 hover:bg-gray-200",
-    outline: "border border-gray-200 bg-white text-gray-900 hover:bg-gray-50",
+    primary: "theme-accent shadow-sm",
+    secondary: "theme-bg-tertiary theme-text theme-hover",
+    outline: "border theme-border theme-surface theme-text theme-hover",
     danger: "bg-red-600 text-white hover:bg-red-700",
-    ghost: "bg-transparent text-gray-700 hover:bg-gray-100",
+    ghost: "bg-transparent theme-text-secondary theme-hover",
   };
 
   const sizes = {

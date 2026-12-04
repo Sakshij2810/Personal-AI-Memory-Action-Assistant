@@ -51,7 +51,7 @@ const CustomFileInputField = (props: CustomFileInputFieldProps) => {
     <div className={`flex flex-col gap-1 ${containerClassName}`}>
       {label && (
         <label
-          className={`text-[10px] font-semibold uppercase tracking-wider text-black/70 ${labelClassName}`}
+          className={`text-[10px] font-semibold uppercase tracking-wider theme-text-secondary ${labelClassName}`}
         >
           {label}
         </label>
@@ -65,7 +65,7 @@ const CustomFileInputField = (props: CustomFileInputFieldProps) => {
         multiple={props.multiple === true}
         disabled={disabled}
         onChange={handleChange}
-        className={`rounded-lg border-2 border-black/25 bg-white px-2.5 py-2 text-xs text-[#0A0A0A] outline-none transition-colors focus:border-black/60 disabled:cursor-not-allowed disabled:opacity-50 ${inputClassName} ${className}`}
+        className={`rounded-lg border-2 theme-border theme-surface px-2.5 py-2 text-xs theme-text outline-none transition-colors focus:border-current disabled:cursor-not-allowed disabled:opacity-50 ${inputClassName} ${className}`}
       />
     </div>
   );

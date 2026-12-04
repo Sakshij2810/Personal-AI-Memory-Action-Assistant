@@ -130,15 +130,15 @@ One important point: We clear the file input's selection, not the file stored in
     addFiles(Array.from(e.dataTransfer.files));
   };
   return (
-    <section className="w-full rounded-2xl border border-gray-200 bg-white p-5 shadow-sm md:p-7">
+    <section className="w-full rounded-2xl border theme-border theme-surface p-5 shadow-sm md:p-7">
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">
+          <h2 className="text-xl font-bold theme-text">
             Upload your memories
           </h2>
 
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm theme-text-secondary">
             Add photos to your personal memory library.
           </p>
         </div>
@@ -158,18 +158,18 @@ One important point: We clear the file input's selection, not the file stored in
         className={`flex min-h-[220px] flex-col items-center justify-center rounded-xl border-2 border-dashed px-5 py-8 text-center transition-colors ${
           isDragging
             ? "border-blue-500 bg-blue-50"
-            : "border-gray-300 bg-gray-50 hover:border-gray-400 hover:bg-gray-100"
+            : "theme-border-secondary theme-bg-tertiary hover:border-[var(--border-strong)] hover:theme-bg-tertiary"
         }`}
       >
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-sm">
-          <FiUploadCloud size={28} className="text-gray-700" />
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl theme-surface shadow-sm">
+          <FiUploadCloud size={28} className="theme-text-secondary" />
         </div>
 
-        <h3 className="text-base font-semibold text-gray-800">
+        <h3 className="text-base font-semibold theme-text">
           Drag and drop your images here
         </h3>
 
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm theme-text-secondary">
           or browse images from your device
         </p>
 
@@ -196,14 +196,14 @@ One important point: We clear the file input's selection, not the file stored in
           Browse Images
         </CustomButton>
 
-        <p className="mt-4 text-xs text-gray-400">
+        <p className="mt-4 text-xs theme-text-muted">
           Supported formats: JPG, JPEG, PNG and WEBP
         </p>
       </div>
 
       {/* Upload footer */}
-      <div className="mt-5 flex flex-col gap-4 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 text-sm text-gray-500">
+      <div className="mt-5 flex flex-col gap-4 border-t theme-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2 text-sm theme-text-secondary">
           <FiImage size={17} />
 
           <span>

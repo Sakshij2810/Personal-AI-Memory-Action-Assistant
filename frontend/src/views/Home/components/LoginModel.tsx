@@ -14,10 +14,7 @@ const LoginModel = ({ onClose }: LoginModelProps) => {
 
   const handleGoogleAuth = () => {
     googleLogin(undefined, {
-      onSuccess: () => {
-        onClose();
-      },
-
+      onSuccess: () => onClose(),
       onError: (error) => {
         toast.error(
           axios.isAxiosError(error)
@@ -30,53 +27,47 @@ const LoginModel = ({ onClose }: LoginModelProps) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-md px-4">
-      <div
-        className="relative w-full max-w-sm
-        bg-[#0A0A0A]/80 backdrop-blur-2xl
-        border border-white/10
-        rounded-2xl
-        overflow-hidden
-        shadow-[0_8px_32px_rgba(0,0,0,0.25)]"
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-white/[0.08] via-transparent to-transparent pointer-events-none" />
+      <div className="relative w-full max-w-sm theme-surface border theme-border rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
+        <div className="absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-transparent pointer-events-none" />
 
         <div className="relative p-7">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4
-              text-white/30 hover:text-white
-              transition-colors"
+            aria-label="Close login modal"
+            className="absolute top-4 right-4 theme-text-muted hover:theme-text transition-colors"
           >
             <FiX size={16} />
           </button>
 
-          <h2 className="text-lg font-bold text-center mb-2 text-white">
+          <h2 className="text-lg font-bold text-center mb-2 theme-text">
             Sign In to{" "}
-            <span className="font-extrabold text-lg tracking-tight text-white">
+            <span className="font-extrabold text-lg tracking-tight theme-text">
               MemoSphereAI
             </span>
           </h2>
-          <p className="text-white/45 text-center text-xs">
+
+          <p className="theme-text-secondary text-center text-xs">
             Continue your AI memory agent journey
           </p>
 
           <div className="mt-7">
             <motion.button
               onClick={handleGoogleAuth}
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.97 }}
-              className="w-full flex items-center justify-center gap-3 py-3 rounded-xl border border-white/15 bg-white/10 backdrop-blur-md hover:border-white/25 hover:bg-white/[0.14] shadow-inner transition-all"
+              disabled={isPending}
+              whileHover={{ scale: isPending ? 1 : 1.04 }}
+              whileTap={{ scale: isPending ? 1 : 0.97 }}
+              className="w-full flex items-center justify-center gap-3 py-3 rounded-xl border theme-border theme-bg-tertiary theme-text hover:theme-border-secondary shadow-inner transition-all disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <FcGoogle size={18} />
-              <span className="text-white font-medium text-sm">
+              <span className="font-medium text-sm theme-text">
                 {isPending ? "Signing in..." : "Continue with Google"}
               </span>
             </motion.button>
           </div>
         </div>
 
-        <div className="relative border-t border-white/10 bg-black/30 p-4 text-center">
-          <p className="text-white/30 text-xs">
+        <div className="relative border-t theme-border theme-bg-secondary p-4 text-center">
+          <p className="theme-text-muted text-xs">
             Secure authentication powered by Firebase
           </p>
         </div>

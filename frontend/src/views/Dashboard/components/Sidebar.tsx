@@ -11,6 +11,7 @@ import { NAV_ITEMS, STORAGE_ITEMS } from "../types";
 import axios from "axios";
 import { toast } from "sonner";
 import { useLogout } from "../../../hooks/useAuth";
+import ThemeSwitcher from "../../../components/common/ThemeSwitcher";
 
 export interface SidebarProps {
   user: User;
@@ -57,20 +58,20 @@ const Sidebar = ({ user }: SidebarProps) => {
     <div className="flex flex-col h-full">
       {/* section : logo and toggle button */}
       <div
-        className={`px-3 h-[52px] border-b border-black/8 shrink-0 flex items-center ${
+        className={`px-3 h-[52px] border-b theme-border shrink-0 flex items-center ${
           sidebarOpen ? "justify-between" : "justify-center"
         }`}
       >
         {sidebarOpen && (
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-[#000000] flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(0,0,0,0.25)]">
-              <GiArtificialHive size={19} color="white" />
+            <div className="w-7 h-7 rounded-lg theme-accent flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(0,0,0,0.25)]">
+              <GiArtificialHive size={19} />
             </div>
             <motion.span
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.15 }}
-              className="font-extrabold text-sm tracking-tight text-[#0A0A0A] whitespace-nowrap"
+              className="font-extrabold text-sm tracking-tight theme-text whitespace-nowrap"
             >
               MemoSphereAI
             </motion.span>
@@ -83,7 +84,7 @@ const Sidebar = ({ user }: SidebarProps) => {
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="cursor-pointer hidden md:flex text-black/30 hover:text-[#0A0A0A] transition-colors shrink-0"
+            className="cursor-pointer hidden md:flex theme-text-muted hover:theme-text transition-colors shrink-0"
           >
             <FiSidebar size={15} />
           </motion.button>
@@ -93,7 +94,7 @@ const Sidebar = ({ user }: SidebarProps) => {
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="cursor-pointer md:hidden  text-black/30 hover:text-[#0A0A0A] transition-colors shrink-0"
+            className="cursor-pointer md:hidden  theme-text-muted hover:theme-text transition-colors shrink-0"
           >
             <FiSidebar size={15} />
           </motion.button>
@@ -106,7 +107,7 @@ const Sidebar = ({ user }: SidebarProps) => {
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
           onClick={() => navigate(REACT_APP_NAV_ROUTES.upload_images)}
-          className={`w-full flex items-center gap-2 bg-[#000000] text-white font-semibold rounded-lg py-2 transition-all shadow-[0_4px_14px_rgba(0,0,0,0.25)] cursor-pointer hover:bg-[#1a1a1a] ${
+          className={`w-full flex items-center gap-2 theme-accent font-semibold rounded-lg py-2 transition-all shadow-[0_4px_14px_rgba(0,0,0,0.15)] cursor-pointer opacity-95 hover:opacity-85 ${
             sidebarOpen ? "px-2.5 " : "justify-center px-0"
           }`}
         >
@@ -135,7 +136,7 @@ const Sidebar = ({ user }: SidebarProps) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.13 }}
-            className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest text-black/30"
+            className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest theme-text-muted"
           >
             Storage
           </motion.p>
@@ -155,7 +156,7 @@ const Sidebar = ({ user }: SidebarProps) => {
               }}
               whileHover={{ x: sidebarOpen ? 3 : 0 }}
               transition={{ duration: 0.13 }}
-              className={`flex items-center gap-2.5 rounded-lg py-2 transition-all text-xs font-medium text-black/45 hover:text-[#0A0A0A] hover:bg-black/5 cursor-pointer ${
+              className={`flex items-center gap-2.5 rounded-lg py-2 transition-all text-xs font-medium theme-text-secondary hover:theme-text theme-hover cursor-pointer ${
                 sidebarOpen ? "px-2.5 " : "justify-center px-0"
               }`}
             >
@@ -179,7 +180,7 @@ const Sidebar = ({ user }: SidebarProps) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.13 }}
-            className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest text-black/30"
+            className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest theme-text-muted"
           >
             Memory Agents
           </motion.p>
@@ -199,7 +200,7 @@ const Sidebar = ({ user }: SidebarProps) => {
               }}
               whileHover={{ x: sidebarOpen ? 3 : 0 }}
               transition={{ duration: 0.13 }}
-              className={`flex items-center gap-2.5 rounded-lg py-2 transition-all text-xs font-medium text-black/45 hover:text-[#0A0A0A] hover:bg-black/5 cursor-pointer ${
+              className={`flex items-center gap-2.5 rounded-lg py-2 transition-all text-xs font-medium theme-text-secondary hover:theme-text theme-hover cursor-pointer ${
                 sidebarOpen ? "px-2.5 " : "justify-center px-0"
               }`}
             >
@@ -216,7 +217,8 @@ const Sidebar = ({ user }: SidebarProps) => {
       </nav>
 
       {/* section : bottom coins and logout */}
-      <div className="border-t border-black/8 p-2.5 shrink-0">
+      <div className="border-t theme-border p-2.5 shrink-0">
+        <ThemeSwitcher collapsed={!sidebarOpen} />
         {/* coins */}
         <AnimatePresence>
           {sidebarOpen && (
@@ -226,13 +228,13 @@ const Sidebar = ({ user }: SidebarProps) => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.13 }}
               onClick={() => navigate(REACT_APP_NAV_ROUTES.billing)}
-              className="group flex cursor-pointer items-center justify-between gap-2.5 rounded-lg border border-white/10 bg-[#000000]/90 backdrop-blur-2xl px-2.5 py-1.5 mb-2.5 transition-all hover:border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.2)]"
+              className="group flex cursor-pointer items-center justify-between gap-2.5 rounded-lg border theme-border theme-bg-tertiary theme-text backdrop-blur-2xl px-2.5 py-1.5 mb-2.5 transition-all hover:theme-border shadow-[0_8px_24px_rgba(0,0,0,0.2)]"
             >
               <div className="flex items-center gap-1.5">
                 <GiTwoCoins size={15} className="text-yellow-500 shrink-0" />
 
                 <div className="flex flex-col">
-                  <span className="text-[9px] uppercase tracking-wider text-white/40 font-medium">
+                  <span className="text-[9px] uppercase tracking-wider theme-text-muted font-medium">
                     Interview Coins
                   </span>
                   {/* <span className="text-xs font-bold text-white">
@@ -243,7 +245,7 @@ const Sidebar = ({ user }: SidebarProps) => {
               <div>
                 <FaCirclePlus
                   size={16}
-                  className="text-white/70 transition-transform duration-200 group-hover:scale-110"
+                  className="opacity-70 transition-transform duration-200 group-hover:scale-110"
                 />
               </div>
             </motion.div>
@@ -253,8 +255,8 @@ const Sidebar = ({ user }: SidebarProps) => {
         <div
           className={`flex items-center gap-2 ${sidebarOpen ? "" : "justify-center"}`}
         >
-          <div className="w-7 h-7 rounded-full bg-[#000000] flex items-center justify-center shrink-0">
-            <span className="text-white font-bold text-[10px]">{avatar}</span>
+          <div className="w-7 h-7 rounded-full theme-accent flex items-center justify-center shrink-0">
+            <span className="font-bold text-[10px]">{avatar}</span>
           </div>
           <AnimatePresence>
             {sidebarOpen && (
@@ -264,10 +266,10 @@ const Sidebar = ({ user }: SidebarProps) => {
                 exit={{ opacity: 0 }}
                 className="flex-1 min-w-0"
               >
-                <p className="text-[#0A0A0A] text-[11px] font-semibold truncate">
+                <p className="theme-text text-[11px] font-semibold truncate">
                   {user?.display_name ?? "User"}
                 </p>
-                <p className="text-black/35 text-[9px] truncate">
+                <p className="theme-text-muted text-[9px] truncate">
                   {user?.email ?? "user@email.com"}
                 </p>
               </motion.div>
@@ -282,7 +284,7 @@ const Sidebar = ({ user }: SidebarProps) => {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 whileHover={{ scale: 1.15 }}
-                className="text-black/30 hover:text-[#0A0A0A] transition-colors ml-auto"
+                className="theme-text-muted hover:theme-text transition-colors ml-auto"
               >
                 <FiLogOut size={13} />
               </motion.button>
@@ -298,7 +300,7 @@ const Sidebar = ({ user }: SidebarProps) => {
       <motion.aside
         animate={{ width: sidebarOpen ? 260 : 72 }}
         transition={{ duration: 0.25, ease: "easeInOut" }}
-        className="hidden md:flex sticky top-0 h-screen shrink-0 bg-white border-r border-black/8 flex-col overflow-hidden"
+        className="hidden md:flex sticky top-0 h-screen shrink-0 theme-surface border-r theme-border flex-col overflow-hidden"
       >
         {inner}
       </motion.aside>
@@ -323,7 +325,7 @@ const Sidebar = ({ user }: SidebarProps) => {
             animate={{ x: 0 }}
             exit={{ x: -280 }}
             transition={{ duration: 0.25, ease: "easeInOut" }}
-            className="fixed top-0 left-0 h-screen w-[280px] max-w-[85vw] bg-white border-r border-black/8 flex flex-col z-50 md:hidden overflow-hidden"
+            className="fixed top-0 left-0 h-screen w-[280px] max-w-[85vw] theme-surface border-r theme-border flex flex-col z-50 md:hidden overflow-hidden"
           >
             {inner}
           </motion.aside>

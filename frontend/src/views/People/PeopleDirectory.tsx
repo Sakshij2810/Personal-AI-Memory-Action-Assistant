@@ -7,7 +7,7 @@ import {
   FiGitMerge,
   FiX,
 } from "react-icons/fi";
-
+import Button from "../../components/form/Button";
 import { usePeople } from "../../hooks/usePeople";
 import { useMergePeople } from "../../hooks/useMergePeople";
 
@@ -68,37 +68,30 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-5 md:p-8">
+    <div className="min-h-screen theme-bg-secondary p-5 md:p-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <FiUsers size={22} className="text-gray-700" />
-              <h1 className="text-2xl font-bold text-gray-900">Your People</h1>
+              <FiUsers size={22} className="theme-text-secondary" />
+              <h1 className="text-2xl font-bold theme-text">Your People</h1>
             </div>
 
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm theme-text-secondary">
               People whose identities you have confirmed.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
-          >
+          <Button onClick={() => void refetch()} disabled={isFetching}>
             <FiRefreshCw className={isFetching ? "animate-spin" : ""} />
             Refresh
-          </button>
+          </Button>
         </div>
 
         {data && (
-          <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5">
-            <p className="text-sm text-gray-500">Confirmed people</p>
-            <p className="mt-2 text-2xl font-bold text-gray-900">
-              {data.count}
-            </p>
+          <div className="mb-6 rounded-xl border theme-border theme-surface p-5">
+            <p className="text-sm theme-text-secondary">Confirmed people</p>
+            <p className="mt-2 text-2xl font-bold theme-text">{data.count}</p>
           </div>
         )}
 
@@ -107,27 +100,27 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
             {Array.from({ length: 3 }).map((_, index) => (
               <div
                 key={index}
-                className="animate-pulse rounded-xl border border-gray-200 bg-white p-5"
+                className="animate-pulse rounded-xl border theme-border theme-surface p-5"
               >
-                <div className="mx-auto h-32 w-32 rounded-xl bg-gray-200" />
-                <div className="mx-auto mt-4 h-5 w-28 rounded bg-gray-200" />
-                <div className="mx-auto mt-2 h-4 w-36 rounded bg-gray-200" />
+                <div className="mx-auto h-32 w-32 rounded-xl theme-bg-tertiary" />
+                <div className="mx-auto mt-4 h-5 w-28 rounded theme-bg-tertiary" />
+                <div className="mx-auto mt-2 h-4 w-36 rounded theme-bg-tertiary" />
               </div>
             ))}
           </div>
         )}
 
         {isError && (
-          <div className="rounded-xl border border-red-100 bg-white p-10 text-center">
+          <div className="rounded-xl border border-red-100 theme-surface p-10 text-center">
             <FiAlertCircle className="mx-auto mb-3 text-3xl text-red-500" />
-            <p className="font-semibold text-gray-800">Unable to load people</p>
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="font-semibold theme-text">Unable to load people</p>
+            <p className="mt-2 text-sm theme-text-secondary">
               Please check your connection and try again.
             </p>
             <button
               type="button"
               onClick={() => void refetch()}
-              className="mt-5 rounded-lg bg-black px-4 py-2 text-sm text-white"
+              className="mt-5 rounded-lg theme-accent px-4 py-2 text-sm text-white"
             >
               Try again
             </button>
@@ -135,12 +128,12 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
         )}
 
         {!isPending && !isError && people.length === 0 && (
-          <div className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-20 text-center">
-            <FiImage className="mx-auto mb-4 text-4xl text-gray-300" />
-            <h2 className="text-lg font-semibold text-gray-800">
+          <div className="rounded-xl border border-dashed theme-border-secondary theme-surface px-5 py-20 text-center">
+            <FiImage className="mx-auto mb-4 text-4xl theme-text-muted" />
+            <h2 className="text-lg font-semibold theme-text">
               No confirmed people yet
             </h2>
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm theme-text-secondary">
               Confirm identities from the People Recognition page to see them
               here.
             </p>
@@ -152,14 +145,14 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
             {people.map((person) => (
               <div
                 key={person.id}
-                className="rounded-xl border border-gray-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                className="rounded-xl border theme-border theme-surface p-5 text-center shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
                 <button
                   type="button"
                   onClick={() => onSelectPerson(person.id)}
                   className="w-full"
                 >
-                  <div className="mx-auto h-32 w-32 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                  <div className="mx-auto h-32 w-32 overflow-hidden rounded-xl border theme-border theme-bg-tertiary">
                     {person.representativeFaceId ? (
                       <img
                         src={`${backendUrl}/api/v1/faces/${person.representativeFaceId}/image`}
@@ -170,25 +163,25 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center">
-                        <FiUsers className="text-4xl text-gray-300" />
+                        <FiUsers className="text-4xl theme-text-muted" />
                       </div>
                     )}
                   </div>
 
-                  <h2 className="mt-4 truncate text-lg font-semibold text-gray-900">
+                  <h2 className="mt-4 truncate text-lg font-semibold theme-text">
                     {person.name}{" "}
                     {person.relationship && (
-                      <span className="text-sm text-gray-500 font-medium">
+                      <span className="text-sm theme-text-secondary font-medium">
                         ({person.relationship})
                       </span>
                     )}
                   </h2>
 
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-1 text-sm theme-text-secondary">
                     {person.faceCount} faces · {person.photoCount} photos
                   </p>
 
-                  <p className="mt-4 text-xs font-medium text-gray-500">
+                  <p className="mt-4 text-xs font-medium theme-text-secondary">
                     View gallery →
                   </p>
                 </button>
@@ -197,7 +190,7 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
                   type="button"
                   onClick={() => openMergeModal(person.id)}
                   disabled={people.length < 2 || mergeMutation.isPending}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border theme-border-secondary px-3 py-2 text-sm font-medium theme-text-secondary transition hover:theme-bg-tertiary disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <FiGitMerge />
                   Merge person
@@ -209,42 +202,42 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
       </div>
 
       {isMergeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center theme-accent/50 p-4">
+          <div className="w-full max-w-md rounded-2xl theme-surface p-6 shadow-xl">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-900">Merge people</h2>
+              <h2 className="text-xl font-bold theme-text">Merge people</h2>
 
               <button
                 type="button"
                 onClick={closeMergeModal}
                 disabled={mergeMutation.isPending}
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+                className="rounded-lg p-2 theme-text-secondary hover:theme-bg-tertiary disabled:opacity-50"
               >
                 <FiX size={20} />
               </button>
             </div>
 
-            <p className="mb-5 text-sm text-gray-600">
+            <p className="mb-5 text-sm theme-text-secondary">
               Select the person whose identity you want to keep. The other
               person's faces will be moved into that person.
             </p>
 
-            <label className="mb-2 block text-sm font-semibold text-gray-700">
+            <label className="mb-2 block text-sm font-semibold theme-text-secondary">
               Person to keep
             </label>
 
-            <div className="mb-5 rounded-lg border border-gray-200 bg-gray-50 p-3">
-              <p className="font-medium text-gray-900">
+            <div className="mb-5 rounded-lg border theme-border theme-bg-tertiary p-3">
+              <p className="font-medium theme-text">
                 {targetPerson?.name ?? "Selected person"}
               </p>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs theme-text-secondary">
                 {targetPerson?.faceCount ?? 0} faces · This identity will remain
               </p>
             </div>
 
             <label
               htmlFor="source-person"
-              className="mb-2 block text-sm font-semibold text-gray-700"
+              className="mb-2 block text-sm font-semibold theme-text-secondary"
             >
               Person to merge into {targetPerson?.name ?? "this person"}
             </label>
@@ -257,7 +250,7 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
                 mergeMutation.reset();
               }}
               disabled={mergeMutation.isPending}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm outline-none focus:border-black"
+              className="w-full rounded-lg border theme-border-secondary theme-surface px-3 py-3 text-sm outline-none focus:border-[var(--border-strong)]"
             >
               <option value="">Select a person</option>
               {people
@@ -270,11 +263,11 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
             </select>
 
             {sourcePerson && (
-              <div className="mt-3 rounded-lg border border-gray-200 p-3">
-                <p className="text-sm font-medium text-gray-900">
+              <div className="mt-3 rounded-lg border theme-border p-3">
+                <p className="text-sm font-medium theme-text">
                   {sourcePerson.name}
                 </p>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs theme-text-secondary">
                   {sourcePerson.faceCount} faces · This identity will be removed
                   after merging
                 </p>
@@ -292,7 +285,7 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
                 type="button"
                 onClick={closeMergeModal}
                 disabled={mergeMutation.isPending}
-                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-lg border theme-border-secondary px-4 py-2.5 text-sm font-medium theme-text-secondary hover:theme-bg-tertiary disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -309,7 +302,7 @@ const PeopleDirectory = ({ onSelectPerson }: PeopleDirectoryProps) => {
                   if (confirmed) void handleMerge();
                 }}
                 disabled={!sourcePersonId || mergeMutation.isPending}
-                className="flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg theme-accent px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <FiGitMerge />
                 {mergeMutation.isPending ? "Merging..." : "Merge people"}

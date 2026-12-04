@@ -8,11 +8,8 @@ interface PageLayoutProps {
 
 const PageLayout = ({ user }: PageLayoutProps) => {
   return (
-    <div className="flex min-h-screen bg-gray-50 font-sans text-[#0A0A0A]">
-      {/* Shared sidebar */}
+    <div className="flex min-h-screen theme-bg-secondary font-sans theme-text transition-colors duration-200">
       <Sidebar user={user} />
-
-      {/* Current page renders here */}
       <main className="min-w-0 flex-1">
         <Outlet />
       </main>
