@@ -180,6 +180,9 @@ export const faceWorker = new Worker<ProcessFaceJobData>(
       `${env.FACE_SERVICE_URL.replace(/\/+$/, "")}/face-embeddings`,
       {
         method: "POST",
+        headers: env.INTERNAL_SERVICE_TOKEN
+          ? { "X-Internal-Service-Token": env.INTERNAL_SERVICE_TOKEN }
+          : undefined,
         body: formData,
         signal: AbortSignal.timeout(120_000),
       },

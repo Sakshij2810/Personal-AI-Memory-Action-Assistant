@@ -24,6 +24,9 @@ pnpm-debug.log*
 # Firebase service account credentials
 **/serviceAccountKey.json
 
+# AWS S3 credentials
+**/memosphereai-backend_accessKeys.csv
+
 
 # ==========================================
 # Python virtual environments
@@ -56,6 +59,7 @@ htmlcov/
 # ==========================================
 *.egg-info/
 .python-version
+!face-service/.python-version
 
 
 # ==========================================

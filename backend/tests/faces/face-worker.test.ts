@@ -77,6 +77,7 @@ vi.mock("../../config/media-storage.js", () => ({
 vi.mock("../../lib/env.js", () => ({
   env: {
     FACE_SERVICE_URL: "http://127.0.0.1:8000/",
+    INTERNAL_SERVICE_TOKEN: "test-internal-token",
   },
 }));
 
@@ -264,6 +265,9 @@ describe("Face worker tests", () => {
         "http://127.0.0.1:8000/face-embeddings",
         expect.objectContaining({
           method: "POST",
+          headers: {
+            "X-Internal-Service-Token": "test-internal-token",
+          },
           body: expect.any(FormData),
           signal: expect.any(AbortSignal),
         }),

@@ -1,11 +1,20 @@
 # /face-service/main.py
 import cv2
 import numpy as np
+import os
+import secrets
 
 from pathlib import Path
 from threading import Lock
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Header,
+    HTTPException,
+    UploadFile,
+)
 
 
 # Initialize FastAPI application
@@ -14,6 +23,27 @@ app = FastAPI(
     description="Face detection and embedding generation service",
     version="1.0.0"
 )
+
+# Internal service authentication
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
+INTERNAL_SERVICE_TOKEN = os.getenv("INTERNAL_SERVICE_TOKEN")
+
+if ENVIRONMENT == "production" and not INTERNAL_SERVICE_TOKEN:
+    raise RuntimeError(
+        "INTERNAL_SERVICE_TOKEN is required in production."
+    )
+
+def verify_internal_service_token(
+    token: str | None = Header(default=None, alias="X-Internal-Service-Token"),
+) -> None:
+    if not INTERNAL_SERVICE_TOKEN:
+        return
+
+    if not token or not secrets.compare_digest(
+        token, INTERNAL_SERVICE_TOKEN
+    ):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
 
 # Model file paths
 BASE_DIR = Path(__file__).resolve().parent
@@ -105,7 +135,10 @@ def health_check():
 
 
 @app.post("/face-embeddings")
-def generate_face_embeddings(file: UploadFile = File(...)):
+def generate_face_embeddings(
+    file: UploadFile = File(...),
+    _: None = Depends(verify_internal_service_token),
+):
     # Validate uploaded file type
     allowed_types = {
         "image/jpeg",

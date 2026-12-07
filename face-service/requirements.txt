@@ -1,0 +1,7 @@
+# Production runtime
+fastapi==0.165.0
+uvicorn==0.54.0
+python-multipart==0.0.34
+numpy==2.4.6
+opencv-contrib-python==5.1.0.95
+onnxruntime==1.32.0
