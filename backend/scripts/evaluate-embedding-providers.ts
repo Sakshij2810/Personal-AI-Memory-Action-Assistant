@@ -2,7 +2,7 @@ import pool from "../config/db.js";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { mediaStorageDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import {
   generateEvaluationTextEmbedding,
   generateEvaluationQueryEmbedding,
@@ -152,21 +152,8 @@ async function main() {
     throw new Error("Evaluation dataset must belong to exactly one user.");
   }
 
-  const storageRoot = mediaStorageDir;
-
-  const mediaFiles = media.map((item) => {
-    const filePath = path.resolve(storageRoot, item.storage_key);
-
-    if (!filePath.startsWith(storageRoot + path.sep)) {
-      throw new Error(`Invalid storage path for media ${item.id}`);
-    }
-
-    if (!fs.existsSync(filePath)) {
-      throw new Error(`Missing media file: ${item.id}`);
-    }
-
-    return { ...item, filePath };
-  });
+  const storage = getMediaStorage();
+  const mediaFiles = media;
 
   console.log(`Dataset: ${retrievalEvaluationDataset.length} queries`);
   console.log(`Relevant media: ${mediaFiles.length}`);
@@ -209,7 +196,7 @@ async function main() {
       const queryVectors = new Map<string, Vector>();
 
       for (const item of mediaFiles) {
-        const imageBuffer = await fs.promises.readFile(item.filePath);
+        const imageBuffer = await storage.getFile("originals", item.storage_key);
         const imageHash = hash(imageBuffer);
         const descriptionHash = hash(item.description);
 

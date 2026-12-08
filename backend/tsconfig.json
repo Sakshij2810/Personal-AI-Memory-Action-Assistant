@@ -3,17 +3,37 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-
     "rootDir": ".",
     "outDir": "./dist",
-
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-
     "sourceMap": true
   },
-  "include": ["**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": [
+    "app.ts",
+    "index.ts",
+    "config/**/*.ts",
+    "controllers/**/*.ts",
+    "helpers/**/*.ts",
+    "lib/**/*.ts",
+    "middleware/**/*.ts",
+    "queues/**/*.ts",
+    "routes/**/*.ts",
+    "services/**/*.ts",
+    "shared/**/*.ts",
+    "types/**/*.ts",
+    "workers/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "tests",
+    "scripts",
+    "vitest.config.ts",
+    ".tmp-diarization-evaluation.ts"
+  ]
 }

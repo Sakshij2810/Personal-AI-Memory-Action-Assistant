@@ -13,7 +13,6 @@ import {
 
 import sharp from "sharp";
 import fs from "node:fs/promises";
-import path from "node:path";
 import crypto from "node:crypto";
 
 import pool from "../config/db.js";
@@ -22,7 +21,7 @@ import bullmqRedis from "../shared/redis/bullmq-connection.js";
 import mediaProcessingQueue from "../queues/media.queue.js";
 import { mediaWorker, closeMediaWorker } from "../workers/media.worker.js";
 
-import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import { env } from "../lib/env.js";
 
 describe("Media worker integration tests", () => {
@@ -48,8 +47,6 @@ describe("Media worker integration tests", () => {
     await mediaProcessingQueue.waitUntilReady();
     await mediaWorker.waitUntilReady();
 
-    await fs.mkdir(mediaStorageDir, { recursive: true });
-    await fs.mkdir(mediaThumbnailDir, { recursive: true });
   });
 
   beforeEach(async () => {
@@ -82,18 +79,11 @@ describe("Media worker integration tests", () => {
       [userId],
     );
 
-    for (const media of result.rows) {
-      if (media.storage_key) {
-        await fs.rm(path.join(mediaStorageDir, media.storage_key), {
-          force: true,
-        });
-      }
+    const storage = getMediaStorage();
 
-      if (media.thumbnail_key) {
-        await fs.rm(path.join(mediaThumbnailDir, media.thumbnail_key), {
-          force: true,
-        });
-      }
+    for (const media of result.rows) {
+      if (media.storage_key) await storage.deleteFile("originals", media.storage_key);
+      if (media.thumbnail_key) await storage.deleteFile("thumbnails", media.thumbnail_key);
     }
 
     for (const jobId of jobIds) {
@@ -129,8 +119,6 @@ describe("Media worker integration tests", () => {
 
   const createUploadedMedia = async () => {
     const storageKey = `${crypto.randomUUID()}.png`;
-    const originalPath = path.join(mediaStorageDir, storageKey);
-
     const imageBuffer = await sharp({
       create: {
         width: 640,
@@ -138,34 +126,34 @@ describe("Media worker integration tests", () => {
         channels: 3,
         background: { r: 255, g: 0, b: 0 },
       },
-    })
-      .png()
-      .toBuffer();
+    }).png().toBuffer();
 
-    await fs.writeFile(originalPath, imageBuffer);
+    const tempPath = `/tmp/${crypto.randomUUID()}.png`;
+    await fs.writeFile(tempPath, imageBuffer);
 
-    const fileStats = await fs.stat(originalPath);
+    try {
+      await getMediaStorage().putFile({
+        area: "originals",
+        key: storageKey,
+        sourcePath: tempPath,
+        contentType: "image/png",
+      });
+    } finally {
+      await fs.rm(tempPath, { force: true });
+    }
 
     const result = await pool.query(
       `
       INSERT INTO media_files (
-        user_id,
-        filename,
-        storage_key,
-        mime_type,
-        file_size
+        user_id, filename, storage_key, mime_type, file_size
       )
       VALUES ($1, $2, $3, $4, $5)
       RETURNING id
       `,
-      [userId, "worker-test.png", storageKey, "image/png", fileStats.size],
+      [userId, "worker-test.png", storageKey, "image/png", imageBuffer.length],
     );
 
-    return {
-      mediaId: result.rows[0].id,
-      storageKey,
-      originalPath,
-    };
+    return { mediaId: result.rows[0].id, storageKey };
   };
 
   const enqueueJob = async (
@@ -225,7 +213,7 @@ describe("Media worker integration tests", () => {
   // ==================================================
 
   it("processes an image and generates its thumbnail", async () => {
-    const { mediaId, storageKey, originalPath } = await createUploadedMedia();
+    const { mediaId, storageKey } = await createUploadedMedia();
 
     await enqueueJob(mediaId, storageKey);
 
@@ -257,16 +245,15 @@ describe("Media worker integration tests", () => {
     expect(media.format).toBeDefined();
     expect(media.processing_started_at).toBeNull();
 
-    // Original must remain available.
-    await expect(fs.access(originalPath)).resolves.toBeUndefined();
-
-    // Thumbnail must exist.
-    const thumbnailPath = path.join(mediaThumbnailDir, media.thumbnail_key);
-
-    await expect(fs.access(thumbnailPath)).resolves.toBeUndefined();
+    // Original and thumbnail must remain available through storage.
+    const storage = getMediaStorage();
+    expect(await storage.fileExists("originals", storageKey)).toBe(true);
+    expect(await storage.fileExists("thumbnails", media.thumbnail_key)).toBe(true);
 
     // Verify the actual thumbnail.
-    const thumbnailMetadata = await sharp(thumbnailPath).metadata();
+    const thumbnailMetadata = await sharp(
+      await storage.getFile("thumbnails", media.thumbnail_key),
+    ).metadata();
 
     expect(thumbnailMetadata.format).toBe("webp");
     expect(thumbnailMetadata.width).toBe(300);
@@ -327,9 +314,9 @@ describe("Media worker integration tests", () => {
 
     expect(secondResult.rows[0].thumbnail_key).toBe(firstThumbnailKey);
 
-    const thumbnailPath = path.join(mediaThumbnailDir, firstThumbnailKey);
-
-    const metadata = await sharp(thumbnailPath).metadata();
+    const metadata = await sharp(
+      await getMediaStorage().getFile("thumbnails", firstThumbnailKey),
+    ).metadata();
 
     expect(metadata.format).toBe("webp");
     expect(metadata.width).toBe(300);
@@ -341,7 +328,7 @@ describe("Media worker integration tests", () => {
   // ==================================================
 
   it("skips a queued job when its media record has already been deleted", async () => {
-    const { mediaId, storageKey, originalPath } = await createUploadedMedia();
+    const { mediaId, storageKey } = await createUploadedMedia();
 
     await mediaWorker.pause();
 
@@ -366,7 +353,7 @@ describe("Media worker integration tests", () => {
         [mediaId, userId],
       );
 
-      await fs.rm(originalPath, { force: true });
+      await getMediaStorage().deleteFile("originals", storageKey);
 
       await mediaWorker.resume();
 
@@ -391,9 +378,9 @@ describe("Media worker integration tests", () => {
 
       expect(result.rowCount).toBe(0);
 
-      const thumbnailPath = path.join(mediaThumbnailDir, `${mediaId}.webp`);
-
-      await expect(fs.access(thumbnailPath)).rejects.toThrow();
+      expect(
+        await getMediaStorage().fileExists("thumbnails", `${mediaId}.webp`),
+      ).toBe(false);
     } finally {
       await mediaWorker.resume();
     }
@@ -404,7 +391,7 @@ describe("Media worker integration tests", () => {
   // ==================================================
 
   it("does not leave a thumbnail behind when media is deleted during processing", async () => {
-    const { mediaId, storageKey, originalPath } = await createUploadedMedia();
+    const { mediaId, storageKey } = await createUploadedMedia();
 
     // We pause Sharp's toFile() operation so that the test
     // can delete the PostgreSQL record while processing is running.
@@ -479,15 +466,15 @@ describe("Media worker integration tests", () => {
       expect(result.rowCount).toBe(0);
 
       // The worker should remove the thumbnail it just generated.
-      const thumbnailPath = path.join(mediaThumbnailDir, `${mediaId}.webp`);
-
-      await expect(fs.access(thumbnailPath)).rejects.toThrow();
+      expect(
+        await getMediaStorage().fileExists("thumbnails", `${mediaId}.webp`),
+      ).toBe(false);
     } finally {
       // Never leave the worker blocked if an assertion fails.
       releaseToFile();
       toFileSpy.mockRestore();
 
-      await fs.rm(originalPath, { force: true });
+      await getMediaStorage().deleteFile("originals", storageKey);
 
       await mediaWorker.resume();
     }
@@ -498,10 +485,21 @@ describe("Media worker integration tests", () => {
   // ==================================================
 
   it("retries failed image processing and marks media as failed after all attempts", async () => {
-    const { mediaId, storageKey, originalPath } = await createUploadedMedia();
+    const { mediaId, storageKey } = await createUploadedMedia();
 
-    // Deliberately corrupt the original image.
-    await fs.writeFile(originalPath, "This is not a valid image");
+    // Deliberately corrupt the original image through the storage adapter.
+    const tempPath = `/tmp/${crypto.randomUUID()}.png`;
+    await fs.writeFile(tempPath, "This is not a valid image");
+    try {
+      await getMediaStorage().putFile({
+        area: "originals",
+        key: storageKey,
+        sourcePath: tempPath,
+        contentType: "image/png",
+      });
+    } finally {
+      await fs.rm(tempPath, { force: true });
+    }
 
     await enqueueJob(mediaId, storageKey);
 

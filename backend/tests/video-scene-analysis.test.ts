@@ -18,6 +18,7 @@ vi.mock("../services/ai/image-analysis/ai.service.js", () => ({
 
 import { aiService } from "../services/ai/image-analysis/ai.service.js";
 import { analyzeVideoFrames } from "../services/ai/video/video-scene-analysis.service.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 describe("Video scene analysis service", () => {
   let directory: string;
@@ -25,7 +26,6 @@ describe("Video scene analysis service", () => {
     frameIndex: number;
     timestampSeconds: number;
     storageKey: string;
-    absolutePath: string;
   }>;
 
   beforeEach(async () => {
@@ -35,20 +35,27 @@ describe("Video scene analysis service", () => {
     frames = [];
 
     for (const [index, timestampSeconds] of [0, 10, 20].entries()) {
-      const absolutePath = path.join(directory, `frame-${index}.jpg`);
-      await fs.writeFile(absolutePath, Buffer.from([0xff, 0xd8, 0xff, index]));
+      const storageKey = `video-id/frame-${index}.jpg`;
+      const sourcePath = path.join(directory, `frame-${index}.jpg`);
+      await fs.writeFile(sourcePath, Buffer.from([0xff, 0xd8, 0xff, index]));
+      await getMediaStorage().putFile({
+        area: "video-frames",
+        key: storageKey,
+        sourcePath,
+        contentType: "image/jpeg",
+      });
 
       frames.push({
         frameIndex: index,
         timestampSeconds,
-        storageKey: `video-id/frame-${index}.jpg`,
-        absolutePath,
+        storageKey,
       });
     }
   });
 
   afterEach(async () => {
     await fs.rm(directory, { recursive: true, force: true });
+    await getMediaStorage().deletePrefix("video-frames", "video-id");
     vi.restoreAllMocks();
   });
 
@@ -128,7 +135,14 @@ describe("Video scene analysis service", () => {
   });
 
   it("rejects an empty frame file", async () => {
-    await fs.writeFile(frames[0].absolutePath, Buffer.alloc(0));
+    const emptyFramePath = path.join(directory, "empty-frame.jpg");
+    await fs.writeFile(emptyFramePath, Buffer.alloc(0));
+    await getMediaStorage().putFile({
+      area: "video-frames",
+      key: frames[0].storageKey,
+      sourcePath: emptyFramePath,
+      contentType: "image/jpeg",
+    });
 
     await expect(
       analyzeVideoFrames({ frames: [frames[0]], durationSeconds: 25 }),

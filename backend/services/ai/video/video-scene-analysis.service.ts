@@ -1,7 +1,6 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 
 import { aiService } from "../image-analysis/ai.service.js";
+import { getMediaStorage } from "../../storage/storage.service.js";
 import type { ExtractedVideoFrame } from "./video-frame-extraction.service.js";
 import type { VideoSceneInput } from "../../audio-video/video-scene.repository.js";
 
@@ -39,8 +38,10 @@ export async function analyzeVideoFrames(input: {
       throw new Error("Invalid frame timestamps for video scene analysis.");
     }
 
-    const framePath = path.resolve(frame.absolutePath);
-    const frameBuffer = await fs.readFile(framePath);
+    const frameBuffer = await getMediaStorage().getFile(
+      "video-frames",
+      frame.storageKey,
+    );
 
     if (frameBuffer.length === 0) {
       throw new Error(`Extracted video frame ${index} is empty.`);

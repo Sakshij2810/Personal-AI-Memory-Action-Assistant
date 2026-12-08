@@ -4,19 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { mediaStorageDir } from "../config/media-storage.js";
 import {
   extractVideoFrames,
   getVideoFrameTimestamps,
 } from "../services/ai/video/video-frame-extraction.service.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 const MEDIA_ID = "a1b2c3d4-e5f6-4789-8123-456789abcdef";
-const FRAME_DIRECTORY = path.resolve(
-  process.cwd(),
-  "localDB/UploadVideoFrames",
-  MEDIA_ID,
-);
-
 let fixtureDirectory: string;
 let videoPath: string;
 let storageKey: string;
@@ -24,11 +18,11 @@ let storageKey: string;
 describe("Video frame extraction", () => {
   beforeAll(async () => {
     fixtureDirectory = await fs.mkdtemp(
-      path.join(mediaStorageDir, "video-frame-test-"),
+      path.join(os.tmpdir(), "video-frame-test-"),
     );
 
     videoPath = path.join(fixtureDirectory, "synthetic-video.mp4");
-    storageKey = path.relative(mediaStorageDir, videoPath);
+    storageKey = `${MEDIA_ID}.mp4`;
 
     execFileSync("ffmpeg", [
       "-hide_banner",
@@ -40,6 +34,13 @@ describe("Video frame extraction", () => {
       "-y",
       videoPath,
     ]);
+
+    await getMediaStorage().putFile({
+      area: "originals",
+      key: storageKey,
+      sourcePath: videoPath,
+      contentType: "video/mp4",
+    });
   }, 120_000);
 
   afterAll(async () => {
@@ -47,7 +48,8 @@ describe("Video frame extraction", () => {
       await fs.rm(fixtureDirectory, { recursive: true, force: true });
     }
 
-    await fs.rm(FRAME_DIRECTORY, { recursive: true, force: true });
+    await getMediaStorage().deleteFile("originals", storageKey);
+    await getMediaStorage().deletePrefix("video-frames", MEDIA_ID);
   });
 
   it("samples short videos at the target interval", () => {
@@ -89,7 +91,7 @@ describe("Video frame extraction", () => {
         storageKey: "../outside.mp4",
         durationSeconds: 12,
       }),
-    ).rejects.toThrow("Invalid video storage path");
+    ).rejects.toThrow("Invalid storage key.");
   });
 
   it("extracts timestamped JPEG frames using real FFmpeg", async () => {
@@ -108,7 +110,10 @@ describe("Video frame extraction", () => {
         `${MEDIA_ID}/frame-${String(index).padStart(3, "0")}.jpg`,
       );
 
-      const image = await fs.readFile(frame.absolutePath);
+      const image = await getMediaStorage().getFile(
+        "video-frames",
+        frame.storageKey,
+      );
 
       expect(image.length).toBeGreaterThan(0);
       expect(image.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
@@ -116,6 +121,10 @@ describe("Video frame extraction", () => {
   }, 120_000);
 
   it("removes partial output when extraction fails", async () => {
+    // The successful extraction test uses the same media ID and frame keys.
+    await getMediaStorage().deleteFile("originals", storageKey);
+    await getMediaStorage().deletePrefix("video-frames", MEDIA_ID);
+
     await expect(
       extractVideoFrames({
         mediaId: MEDIA_ID,
@@ -124,6 +133,11 @@ describe("Video frame extraction", () => {
       }),
     ).rejects.toThrow();
 
-    await expect(fs.access(FRAME_DIRECTORY)).rejects.toThrow();
+    await expect(
+      getMediaStorage().fileExists(
+        "video-frames",
+        `${MEDIA_ID}/frame-000.jpg`,
+      ),
+    ).resolves.toBe(false);
   });
 });

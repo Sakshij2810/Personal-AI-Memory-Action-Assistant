@@ -6,7 +6,7 @@ import pool from "../config/db.js";
 import path from "node:path";
 import { saveImageMetadata, saveDocumentMetadata } from "../helpers/media.helper.js";
 import { enqueueMediaProcessingJobs } from "../helpers/thumbnail.helper.js";
-import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import { getAnalysisByMediaId } from "../services/ai/image-analysis/analysis.repository.js";
 import { enqueueImageAnalysisJobs } from "../helpers/analysis.helper.js";
 import { enqueueFaceProcessingJobs } from "../helpers/face.helper.js";
@@ -18,6 +18,11 @@ import {
 } from "../services/audio-video/audio-video.repository.js";
 import { enqueueAudioProcessingJob } from "../helpers/audio-processing.helper.js";
 import { enqueueVideoProcessingJob } from "../helpers/video-processing.helper.js";
+import {
+  cleanupStagedFiles,
+  deleteStoredFiles,
+  storeStagedFiles,
+} from "../services/storage/upload-staging.service.js";
 
 // Audio and video uploads
 
@@ -41,22 +46,25 @@ const uploadAudioVideo = async (
     | undefined;
   const durationSeconds = metadata?.durationSeconds;
 
-  if (
-    !userId ||
-    typeof durationSeconds !== "number" ||
-    !Number.isFinite(durationSeconds)
-  ) {
-    await fs.unlink(file.path).catch(() => undefined);
-
-    return res.status(userId ? 400 : 401).json({
-      success: false,
-      message: userId
-        ? "Validated media metadata is missing."
-        : "Unauthorized",
-    });
-  }
+  let stored = false;
 
   try {
+    if (
+      !userId ||
+      typeof durationSeconds !== "number" ||
+      !Number.isFinite(durationSeconds)
+    ) {
+      return res.status(userId ? 400 : 401).json({
+        success: false,
+        message: userId
+          ? "Validated media metadata is missing."
+          : "Unauthorized",
+      });
+    }
+
+    await storeStagedFiles([file], "originals");
+    stored = true;
+
     const media = await saveAudioVideoMetadata(kind, {
       userId,
       filename: file.originalname,
@@ -66,13 +74,10 @@ const uploadAudioVideo = async (
       durationSeconds,
     });
 
-    let queueResult: Promise<unknown>;
-
-    if (kind === "audio") {
-      queueResult = enqueueAudioProcessingJob(media.id, userId);
-    } else {
-      queueResult = enqueueVideoProcessingJob(media.id, userId);
-    }
+    const queueResult =
+      kind === "audio"
+        ? enqueueAudioProcessingJob(media.id, userId)
+        : enqueueVideoProcessingJob(media.id, userId);
 
     const result = await Promise.allSettled([queueResult]);
     const processingQueued = result[0].status === "fulfilled";
@@ -84,6 +89,10 @@ const uploadAudioVideo = async (
       );
     }
 
+    // The original is now persisted and must remain available even if
+    // processing could not be queued.
+    stored = false;
+
     return res.status(201).json({
       success: true,
       message: `${kind === "audio" ? "Audio" : "Video"} uploaded successfully.`,
@@ -91,14 +100,18 @@ const uploadAudioVideo = async (
       [kind]: media,
     });
   } catch (error) {
-    await fs.unlink(file.path).catch(() => undefined);
-
     console.error(`${kind} upload error:`, error);
 
     return res.status(500).json({
       success: false,
       message: `Failed to save ${kind} metadata.`,
     });
+  } finally {
+    if (stored) {
+      await deleteStoredFiles([file], "originals");
+    }
+
+    await cleanupStagedFiles([file]);
   }
 };
 
@@ -121,24 +134,40 @@ export const uploadSingleImage = async (req: Request, res: Response) => {
     });
   }
 
+  const userId = req.user?.id;
+  let stored = false;
   let images;
 
-  // 1. Save image metadata in PostgreSQL.
   try {
-    images = await saveImageMetadata(req.user!.id, [file]);
-  } catch (error: unknown) {
-    // Only remove the physical file if database saving fails.
-    await fs.unlink(file.path).catch(() => undefined);
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
 
+    await storeStagedFiles([file], "originals");
+    stored = true;
+
+    images = await saveImageMetadata(userId, [file]);
+
+    // Metadata is committed. Processing failures must not remove the upload.
+    stored = false;
+  } catch (error: unknown) {
     console.error("Single image upload error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to save image metadata.",
     });
+  } finally {
+    if (stored) {
+      await deleteStoredFiles([file], "originals");
+    }
+
+    await cleanupStagedFiles([file]);
   }
 
-  // 2. Schedule all three independent processing jobs.
   const [mediaResult, analysisResult, faceResult] = await Promise.allSettled([
     enqueueMediaProcessingJobs(images),
     enqueueImageAnalysisJobs(images),
@@ -150,32 +179,19 @@ export const uploadSingleImage = async (req: Request, res: Response) => {
   const faceQueued = faceResult.status === "fulfilled";
 
   if (!mediaQueued) {
-    console.error(
-      "Failed to enqueue media processing job:",
-      mediaResult.reason,
-    );
+    console.error("Failed to enqueue media processing job:", mediaResult.reason);
   }
-
   if (!analysisQueued) {
-    console.error(
-      "Failed to enqueue image analysis job:",
-      analysisResult.reason,
-    );
+    console.error("Failed to enqueue image analysis job:", analysisResult.reason);
   }
-
   if (!faceQueued) {
     console.error("Failed to enqueue face processing job:", faceResult.reason);
   }
 
-  // 3. Return the scheduling results.
   return res.status(201).json({
     success: true,
     message: "Image uploaded successfully.",
-    processing: {
-      mediaQueued,
-      analysisQueued,
-      faceQueued,
-    },
+    processing: { mediaQueued, analysisQueued, faceQueued },
     processingQueued: mediaQueued && analysisQueued && faceQueued,
     image: images[0],
   });
@@ -192,26 +208,40 @@ export const uploadMultipleImages = async (req: Request, res: Response) => {
     });
   }
 
+  const userId = req.user?.id;
+  let stored = false;
   let images;
 
-  // 1. Save all image metadata in PostgreSQL.
   try {
-    images = await saveImageMetadata(req.user!.id, files);
-  } catch (error: unknown) {
-    // Remove all physical files if the database operation fails.
-    await Promise.all(
-      files.map((file) => fs.unlink(file.path).catch(() => undefined)),
-    );
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
 
+    await storeStagedFiles(files, "originals");
+    stored = true;
+
+    images = await saveImageMetadata(userId, files);
+
+    // Metadata is committed. Preserve files if a queue later fails.
+    stored = false;
+  } catch (error: unknown) {
     console.error("Multiple image upload error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to save image metadata.",
     });
+  } finally {
+    if (stored) {
+      await deleteStoredFiles(files, "originals");
+    }
+
+    await cleanupStagedFiles(files);
   }
 
-  // 2. Schedule all three independent processing pipelines. -> Promise.allSettled() so a failure to enqueue one type doesn't prevent attempting the other type.
   const [mediaResult, analysisResult, faceResult] = await Promise.allSettled([
     enqueueMediaProcessingJobs(images),
     enqueueImageAnalysisJobs(images),
@@ -220,32 +250,21 @@ export const uploadMultipleImages = async (req: Request, res: Response) => {
 
   const mediaJobsQueued =
     mediaResult.status === "fulfilled" ? mediaResult.value.length : 0;
-
   const analysisJobsQueued =
     analysisResult.status === "fulfilled" ? analysisResult.value.length : 0;
-
   const faceJobsQueued =
     faceResult.status === "fulfilled" ? faceResult.value.length : 0;
 
   if (mediaResult.status === "rejected") {
-    console.error(
-      "Failed to enqueue media processing jobs:",
-      mediaResult.reason,
-    );
+    console.error("Failed to enqueue media processing jobs:", mediaResult.reason);
   }
-
   if (analysisResult.status === "rejected") {
-    console.error(
-      "Failed to enqueue image analysis jobs:",
-      analysisResult.reason,
-    );
+    console.error("Failed to enqueue image analysis jobs:", analysisResult.reason);
   }
-
   if (faceResult.status === "rejected") {
     console.error("Failed to enqueue face processing jobs:", faceResult.reason);
   }
 
-  // 3. Return independent scheduling results.
   return res.status(201).json({
     success: true,
     message: "Images uploaded successfully.",
@@ -376,11 +395,9 @@ Hint: Use SQL parameterized queries with $1 and $2.
 
 export const getImageFile = async (req: Request, res: Response) => {
   try {
-    // 1. Get user's ID, image ID
     const userId = req.user?.id;
     const imageId = req.params.id;
 
-    // 2. Validate authentication
     if (!userId) {
       return res.status(401).json({
         success: false,
@@ -388,68 +405,74 @@ export const getImageFile = async (req: Request, res: Response) => {
       });
     }
 
-    // 3. Fetch image information from PostgreSQL
     const result = await pool.query(
       `
-      SELECT storage_key, mime_type 
+      SELECT storage_key, mime_type
       FROM media_files
       WHERE id = $1 AND user_id = $2
-      
+      LIMIT 1
       `,
       [imageId, userId],
     );
 
-    // 4. Check whether the image exists
-    if (result.rows.length === 0) {
+    const image = result.rows[0];
+
+    if (!image) {
       return res.status(404).json({
         success: false,
         message: "Image not found.",
       });
     }
 
-    // 5. Extract image information
-    const { storage_key, mime_type } = result.rows[0];
+    const storage = getMediaStorage();
+    const exists = await storage.fileExists("originals", image.storage_key);
 
-    // 6. Construct the image's absolute path
-    const storageDirectory = mediaStorageDir;
-
-    const imagePath = path.resolve(storageDirectory, storage_key);
-
-    // 7. Validate the image path (security check)
-    if (!imagePath.startsWith(storageDirectory + path.sep)) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid image path." });
+    if (!exists) {
+      return res.status(404).json({
+        success: false,
+        message: "Image file not found.",
+      });
     }
 
-    // 8. Set the response content type - Tell Express which type of file it is sending using the MIME type retrieved
-    res.type(mime_type);
+    res.type(image.mime_type);
+    res.setHeader("Cache-Control", "private, no-store");
 
-    // 9. Send the image file
-    return res.sendFile(imagePath, (error) => {
-      if (error && !res.headersSent) {
-        console.error("Image serving error:", error);
+    const stream = await storage.getReadStream(
+      "originals",
+      image.storage_key,
+    );
 
+    stream.on("error", (error) => {
+      console.error("Image serving stream error:", error);
+
+      if (!res.headersSent) {
         res.status(404).json({
           success: false,
           message: "Image file not found.",
         });
+      } else {
+        res.destroy(error);
       }
     });
+
+    stream.pipe(res);
   } catch (error: unknown) {
     console.error("Get image file error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to retrieve image.",
-    });
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to retrieve image.",
+      });
+    }
+
+    res.destroy(error instanceof Error ? error : undefined);
   }
 };
 
 // get Thumbnail ImageFile
 export const getThumbnailImageFile = async (req: Request, res: Response) => {
   try {
-    // 1. Authenticate the user.
     const userId = req.user?.id;
     const imageId = req.params.id;
 
@@ -460,73 +483,84 @@ export const getThumbnailImageFile = async (req: Request, res: Response) => {
       });
     }
 
-    // 2. Find the image belonging to this user.
     const result = await pool.query(
       `
       SELECT thumbnail_key, processing_status
       FROM media_files
       WHERE id = $1 AND user_id = $2
+      LIMIT 1
       `,
       [imageId, userId],
     );
 
-    // 3. Check whether the image exists.
-    if (result.rows.length === 0) {
+    const image = result.rows[0];
+
+    if (!image) {
       return res.status(404).json({
         success: false,
         message: "Image not found.",
       });
     }
 
-    // 4. Check whether thumbnail processing is complete.
-    const { thumbnail_key, processing_status } = result.rows[0];
-
-    if (processing_status !== "completed" || !thumbnail_key) {
+    if (
+      image.processing_status !== "completed" ||
+      !image.thumbnail_key
+    ) {
       return res.status(409).json({
         success: false,
         message: "Thumbnail is not ready yet.",
-        processingStatus: processing_status,
+        processingStatus: image.processing_status,
       });
     }
 
-    // 5. Construct absolute paths.
-    const thumbnailDirectory = mediaThumbnailDir;
+    const storage = getMediaStorage();
+    const exists = await storage.fileExists(
+      "thumbnails",
+      image.thumbnail_key,
+    );
 
-    const thumbnailPath = path.resolve(thumbnailDirectory, thumbnail_key);
-
-    // 6. Prevent path traversal.
-    if (!thumbnailPath.startsWith(thumbnailDirectory + path.sep)) {
-      return res.status(400).json({
+    if (!exists) {
+      return res.status(404).json({
         success: false,
-        message: "Invalid thumbnail path.",
+        message: "Thumbnail file not found.",
       });
     }
 
-    // 7. Set content type.
     res.type("image/webp");
+    res.setHeader("Cache-Control", "private, no-store");
 
-    // 8. Send the thumbnail.
-    return res.sendFile(thumbnailPath, (error) => {
-      if (error && !res.headersSent) {
-        console.error("Thumbnail serving error:", error);
+    const stream = await storage.getReadStream(
+      "thumbnails",
+      image.thumbnail_key,
+    );
 
+    stream.on("error", (error) => {
+      console.error("Thumbnail serving stream error:", error);
+
+      if (!res.headersSent) {
         res.status(404).json({
           success: false,
           message: "Thumbnail file not found.",
         });
+      } else {
+        res.destroy(error);
       }
     });
+
+    stream.pipe(res);
   } catch (error: unknown) {
     console.error("Get thumbnail error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to retrieve thumbnail.",
-    });
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to retrieve thumbnail.",
+      });
+    }
+
+    res.destroy(error instanceof Error ? error : undefined);
   }
 };
-
-// Delete image from PostgreSQL and local storage
 
 export const deleteImage = async (req: Request, res: Response) => {
   const userId = req.user?.id;
@@ -577,32 +611,21 @@ export const deleteImage = async (req: Request, res: Response) => {
 
     const { storage_key, thumbnail_key } = imageResult.rows[0];
 
-    // 3. Resolve storage directories.
-    const storageDirectory = mediaStorageDir;
-    const thumbnailDirectory = mediaThumbnailDir;
-
-    // 4. Resolve file paths.
-    const imagePath = path.resolve(storageDirectory, storage_key);
-
-    const thumbnailPath = thumbnail_key
-      ? path.resolve(thumbnailDirectory, thumbnail_key)
-      : null;
-
-    // 5. Validate paths to prevent path traversal.
-    const isSafePath = (directory: string, filePath: string) => {
-      const relativePath = path.relative(directory, filePath);
-
-      return (
-        relativePath !== "" &&
-        !relativePath.startsWith(`..${path.sep}`) &&
-        relativePath !== ".." &&
-        !path.isAbsolute(relativePath)
+    // Validate storage keys before deleting database metadata.
+    const isValidStorageKey = (key: string): boolean =>
+      Boolean(key) &&
+      !key.includes("\0") &&
+      !key.includes("\\") &&
+      !path.posix.isAbsolute(key) &&
+      !key.split("/").some(
+        (segment) => !segment || segment === "." || segment === "..",
       );
-    };
 
     if (
-      !isSafePath(storageDirectory, imagePath) ||
-      (thumbnailPath && !isSafePath(thumbnailDirectory, thumbnailPath))
+      !isValidStorageKey(storage_key) ||
+      (thumbnail_key !== null &&
+        thumbnail_key !== undefined &&
+        !isValidStorageKey(thumbnail_key))
     ) {
       await client.query("ROLLBACK");
 
@@ -634,31 +657,24 @@ export const deleteImage = async (req: Request, res: Response) => {
     // 7. Commit database deletion.
     await client.query("COMMIT");
 
-    // 8. Safely delete physical files.
-    const deleteFile = async (filePath: string) => {
+    // 8. Delete original, thumbnail, and face crops through storage.
+    const storage = getMediaStorage();
+    const deleteStoredFile = async (area: "originals" | "thumbnails", key: string) => {
       try {
-        await fs.unlink(filePath);
+        await storage.deleteFile(area, key);
         return true;
-      } catch (error: unknown) {
-        if (
-          typeof error === "object" &&
-          error !== null &&
-          "code" in error &&
-          error.code === "ENOENT"
-        ) {
-          return true;
-        }
-
-        console.error(`File deletion failed: ${filePath}`, error);
+      } catch (error) {
+        console.error(`Storage deletion failed: ${area}/${key}`, error);
         return false;
       }
     };
 
-    // 9. Delete original, thumbnail, and face crops.
     const [originalDeleted, thumbnailDeleted, faceCropsDeleted] =
       await Promise.all([
-        deleteFile(imagePath),
-        thumbnailPath ? deleteFile(thumbnailPath) : Promise.resolve(true),
+        deleteStoredFile("originals", storage_key),
+        thumbnail_key
+          ? deleteStoredFile("thumbnails", thumbnail_key)
+          : Promise.resolve(true),
         deleteFaceCropsForMedia(imageId).then(
           () => true,
           (error) => {
@@ -787,12 +803,7 @@ export const getImageAnalysis = async (req: Request, res: Response) => {
   }
 };
 
-/*
-1. process.cwd() -> /Users/sakshi/Desktop/Personal-AI-Memory-Action-Assistant/backend (It returns the current working directory of your Node.js process.)
-2. path.resolve()  -> /Users/sakshi/Desktop/Personal-AI-Memory-Action-Assistant/backend/localDB/UploadMediaLocalStorage (converts path segments into an absolute path.)
-3. path.sep -> (path.sep helps distinguish the storage folder from similarly named folders.) Adding path.sep ensures the path must be inside the actual directory, not merely share its name prefix.
-4. fs.unlink() -> Node.js filesystem function that deletes a file. (Node.js deletes photo1.jpg from your local filesystem.)
-*/
+
 
 /*
 3. What does !res.headersSent mean?
@@ -886,43 +897,63 @@ export const uploadMultipleDocuments = async (
     });
   }
 
+  const userId = req.user?.id;
+  let stored = false;
+  let documents;
+
   try {
-    const documents = await saveDocumentMetadata(req.user!.id, files);
-
-    const queueResult = await Promise.allSettled([
-      enqueueDocumentProcessingJobs(documents),
-    ]);
-
-    const processingQueued = queueResult[0].status === "fulfilled";
-
-    if (queueResult[0].status === "rejected") {
-      console.error(
-        "Failed to enqueue document processing jobs:",
-        queueResult[0].reason,
-      );
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
     }
 
-    return res.status(201).json({
-      success: true,
-      message: "Documents uploaded successfully.",
-      count: documents.length,
-      processingQueued,
-      documents,
-    });
-  } catch (error: unknown) {
-    await Promise.all(
-      files.map((file) => fs.unlink(file.path).catch(() => undefined)),
-    );
+    await storeStagedFiles(files, "originals");
+    stored = true;
 
+    documents = await saveDocumentMetadata(userId, files);
+
+    // Preserve committed documents even when job enqueueing fails.
+    stored = false;
+  } catch (error: unknown) {
     console.error("Document upload error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to save document metadata.",
     });
-  }
-};
+  } finally {
+    if (stored) {
+      await deleteStoredFiles(files, "originals");
+    }
 
+    await cleanupStagedFiles(files);
+  }
+
+  const queueResult = await Promise.allSettled([
+    enqueueDocumentProcessingJobs(documents),
+  ]);
+
+  const processingQueued = queueResult[0].status === "fulfilled";
+
+  if (!processingQueued) {
+    console.error(
+      "Failed to enqueue document processing jobs:",
+      queueResult[0].status === "rejected"
+        ? queueResult[0].reason
+        : undefined,
+    );
+  }
+
+  return res.status(201).json({
+    success: true,
+    message: "Documents uploaded successfully.",
+    count: documents.length,
+    processingQueued,
+    documents,
+  });
+};
 
 /**
  * List the authenticated user's supported documents.

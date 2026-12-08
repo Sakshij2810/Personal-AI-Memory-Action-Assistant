@@ -15,6 +15,7 @@ import request from "supertest";
 import sharp from "sharp";
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import crypto from "node:crypto";
 
 import app from "../app.js";
@@ -28,12 +29,29 @@ import {
   recoverStuckProcessingJobs,
 } from "../helpers/thumbnail.helper.js";
 
-import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
+import type { StorageArea } from "../services/storage/storage.types.js";
 import { env } from "../lib/env.js";
 
 describe("Media recovery and deletion integration tests", () => {
   let userId: string;
   let sessionId: string;
+
+  const putStorageFixture = async (
+    area: StorageArea,
+    key: string,
+    content: Buffer,
+  ) => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "memosphere-test-"));
+    const sourcePath = path.join(tempDir, "fixture");
+
+    try {
+      await fs.writeFile(sourcePath, content);
+      await getMediaStorage().putFile({ area, key, sourcePath });
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  };
 
   const createPng = async () =>
     sharp({
@@ -150,16 +168,21 @@ describe("Media recovery and deletion integration tests", () => {
         }
       }
 
-      if (media.storage_key) {
-        await fs.rm(path.join(mediaStorageDir, media.storage_key), {
-          force: true,
-        });
+      const isSafeStorageKey = (key: string): boolean =>
+        Boolean(key) &&
+        !key.includes("\\0") &&
+        !key.includes("\\\\") &&
+        !key.startsWith("/") &&
+        !key.split("/").some(
+          (segment) => !segment || segment === "." || segment === "..",
+        );
+
+      if (media.storage_key && isSafeStorageKey(media.storage_key)) {
+        await getMediaStorage().deleteFile("originals", media.storage_key);
       }
 
-      if (media.thumbnail_key) {
-        await fs.rm(path.join(mediaThumbnailDir, media.thumbnail_key), {
-          force: true,
-        });
+      if (media.thumbnail_key && isSafeStorageKey(media.thumbnail_key)) {
+        await getMediaStorage().deleteFile("thumbnails", media.thumbnail_key);
       }
     }
 
@@ -187,8 +210,6 @@ describe("Media recovery and deletion integration tests", () => {
     await bullmqRedis.ping();
     await mediaProcessingQueue.waitUntilReady();
 
-    await fs.mkdir(mediaStorageDir, { recursive: true });
-    await fs.mkdir(mediaThumbnailDir, { recursive: true });
   });
 
   beforeEach(async () => {
@@ -473,13 +494,10 @@ describe("Media recovery and deletion integration tests", () => {
         processingStatus: "completed",
       });
 
-      await fs.writeFile(
-        path.join(mediaStorageDir, originalKey),
-        await createPng(),
-      );
-
-      await fs.writeFile(
-        path.join(mediaThumbnailDir, thumbnailKey),
+      await putStorageFixture("originals", originalKey, await createPng());
+      await putStorageFixture(
+        "thumbnails",
+        thumbnailKey,
         Buffer.from("thumbnail"),
       );
 
@@ -504,13 +522,13 @@ describe("Media recovery and deletion integration tests", () => {
 
       expect(dbResult.rowCount).toBe(0);
 
-      await expect(
-        fs.access(path.join(mediaStorageDir, originalKey)),
-      ).rejects.toThrow();
+      expect(
+        await getMediaStorage().fileExists("originals", originalKey),
+      ).toBe(false);
 
-      await expect(
-        fs.access(path.join(mediaThumbnailDir, thumbnailKey)),
-      ).rejects.toThrow();
+      expect(
+        await getMediaStorage().fileExists("thumbnails", thumbnailKey),
+      ).toBe(false);
     });
 
     it("returns 401 when the user is not authenticated", async () => {
@@ -580,10 +598,7 @@ describe("Media recovery and deletion integration tests", () => {
         ],
       );
 
-      await fs.writeFile(
-        path.join(mediaStorageDir, storageKey),
-        await createPng(),
-      );
+      await putStorageFixture("originals", storageKey, await createPng());
 
       const response = await request(app)
         .delete(`/api/v1/media/${mediaId}`)
@@ -598,7 +613,7 @@ describe("Media recovery and deletion integration tests", () => {
 
       expect(dbResult.rowCount).toBe(1);
 
-      await fs.rm(path.join(mediaStorageDir, storageKey), { force: true });
+      await getMediaStorage().deleteFile("originals", storageKey);
 
       await pool.query("DELETE FROM users WHERE id = $1", [otherUserId]);
     });
@@ -614,8 +629,9 @@ describe("Media recovery and deletion integration tests", () => {
       });
 
       // Original deliberately does not exist.
-      await fs.writeFile(
-        path.join(mediaThumbnailDir, thumbnailKey),
+      await putStorageFixture(
+        "thumbnails",
+        thumbnailKey,
         Buffer.from("thumbnail"),
       );
 
@@ -632,9 +648,9 @@ describe("Media recovery and deletion integration tests", () => {
         cleanupComplete: true,
       });
 
-      await expect(
-        fs.access(path.join(mediaThumbnailDir, thumbnailKey)),
-      ).rejects.toThrow();
+      expect(
+        await getMediaStorage().fileExists("thumbnails", thumbnailKey),
+      ).toBe(false);
     });
 
     it("treats a missing thumbnail file as successfully cleaned up", async () => {
@@ -647,10 +663,7 @@ describe("Media recovery and deletion integration tests", () => {
         processingStatus: "completed",
       });
 
-      await fs.writeFile(
-        path.join(mediaStorageDir, originalKey),
-        await createPng(),
-      );
+      await putStorageFixture("originals", originalKey, await createPng());
 
       // Thumbnail deliberately does not exist.
 
@@ -667,14 +680,14 @@ describe("Media recovery and deletion integration tests", () => {
         cleanupComplete: true,
       });
 
-      await expect(
-        fs.access(path.join(mediaStorageDir, originalKey)),
-      ).rejects.toThrow();
+      expect(
+        await getMediaStorage().fileExists("originals", originalKey),
+      ).toBe(false);
     });
 
     it("rejects unsafe original storage paths and preserves the database record", async () => {
       const media = await createMediaRecord({
-        storageKey: "../outside.png",
+        storageKey: `../${crypto.randomUUID()}.png`,
       });
 
       const response = await request(app)
@@ -698,7 +711,7 @@ describe("Media recovery and deletion integration tests", () => {
 
     it("rejects unsafe thumbnail paths and preserves the database record", async () => {
       const media = await createMediaRecord({
-        thumbnailKey: "../outside.webp",
+        thumbnailKey: `../${crypto.randomUUID()}.webp`,
       });
 
       const response = await request(app)
@@ -730,38 +743,34 @@ describe("Media recovery and deletion integration tests", () => {
         processingStatus: "completed",
       });
 
-      await fs.writeFile(
-        path.join(mediaStorageDir, originalKey),
-        await createPng(),
-      );
-
-      await fs.writeFile(
-        path.join(mediaThumbnailDir, thumbnailKey),
+      await putStorageFixture("originals", originalKey, await createPng());
+      await putStorageFixture(
+        "thumbnails",
+        thumbnailKey,
         Buffer.from("thumbnail"),
       );
 
-      const originalUnlink = fs.unlink.bind(fs);
+      const storage = getMediaStorage();
+      const originalDeleteFile = storage.deleteFile.bind(storage);
 
-      const unlinkSpy = vi
-        .spyOn(fs, "unlink")
-        .mockImplementation(async (filePath) => {
-          if (String(filePath) === path.join(mediaStorageDir, originalKey)) {
-            const error = Object.assign(
+      const deleteFileSpy = vi
+        .spyOn(storage, "deleteFile")
+        .mockImplementation(async (area, key) => {
+          if (area === "originals" && key === originalKey) {
+            throw Object.assign(
               new Error("Simulated permission error"),
               { code: "EACCES" },
             );
-
-            throw error;
           }
 
-          return originalUnlink(filePath);
+          return originalDeleteFile(area, key);
         });
 
       const response = await request(app)
         .delete(`/api/v1/media/${media.id}`)
         .set("Cookie", `session=${sessionId}`);
 
-      expect(unlinkSpy).toHaveBeenCalled();
+      expect(deleteFileSpy).toHaveBeenCalledWith("originals", originalKey);
       expect(response.status).toBe(200);
 
       expect(response.body).toMatchObject({
@@ -779,9 +788,9 @@ describe("Media recovery and deletion integration tests", () => {
 
       expect(dbResult.rowCount).toBe(0);
 
-      unlinkSpy.mockRestore();
+      deleteFileSpy.mockRestore();
 
-      await fs.rm(path.join(mediaStorageDir, originalKey), { force: true });
+      await getMediaStorage().deleteFile("originals", originalKey);
     });
   });
 });

@@ -31,7 +31,8 @@ import pool from "../config/db.js";
 import redis from "../shared/redis/redis.js";
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
 import embeddingQueue from "../queues/embedding.queue.js";
-import { mediaStorageDir } from "../config/media-storage.js";
+import os from "node:os";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import { env } from "../lib/env.js";
 import { assertTestDatabase } from "./setup/test-db.js";
 
@@ -77,7 +78,7 @@ describe("Memory embedding worker integration tests", () => {
     await embeddingQueue.waitUntilReady();
     await embeddingWorker.waitUntilReady();
 
-    await fs.mkdir(mediaStorageDir, { recursive: true });
+    
   });
 
   beforeEach(async () => {
@@ -111,9 +112,7 @@ describe("Memory embedding worker integration tests", () => {
 
     for (const media of result.rows) {
       if (media.storage_key) {
-        await fs.rm(path.join(mediaStorageDir, media.storage_key), {
-          force: true,
-        });
+        await getMediaStorage().deleteFile("originals", media.storage_key);
       }
     }
 
@@ -145,7 +144,7 @@ describe("Memory embedding worker integration tests", () => {
   const createAnalyzedMedia = async () => {
     const uid = crypto.randomUUID();
     const storageKey = `${uid}.png`;
-    const imagePath = path.join(mediaStorageDir, storageKey);
+    const imagePath = path.join(os.tmpdir(), storageKey);
 
     const imageBuffer = await sharp({
       create: {
@@ -159,6 +158,7 @@ describe("Memory embedding worker integration tests", () => {
       .toBuffer();
 
     await fs.writeFile(imagePath, imageBuffer);
+    await getMediaStorage().putFile({ area: "originals", key: storageKey, sourcePath: imagePath, contentType: "image/png" });
 
     const media = await pool.query(
       `INSERT INTO media_files
@@ -286,7 +286,7 @@ describe("Memory embedding worker integration tests", () => {
     expect(Buffer.isBuffer(imageInput[0])).toBe(true);
     expect(imageInput[1]).toBe("image/png");
 
-    await expect(fs.access(imagePath)).resolves.toBeUndefined();
+    await expect(getMediaStorage().fileExists("originals", path.basename(imagePath))).resolves.toBe(true);
 
     const result = await pool.query(
       `SELECT embedding_type, status, dimensions

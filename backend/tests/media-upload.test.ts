@@ -25,7 +25,7 @@ import bullmqRedis from "../shared/redis/bullmq-connection.js";
 import mediaProcessingQueue from "../queues/media.queue.js";
 import imageAnalysisQueue from "../queues/analysis.queue.js";
 
-import { mediaStorageDir, mediaThumbnailDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 import { env } from "../lib/env.js";
 import { faceQueue } from "../queues/face.queue.js";
@@ -150,8 +150,6 @@ describe("Media upload integration tests", () => {
     await audioProcessingQueue.waitUntilReady();
     await videoProcessingQueue.waitUntilReady();
 
-    await fs.mkdir(mediaStorageDir, { recursive: true });
-    await fs.mkdir(mediaThumbnailDir, { recursive: true });
   });
 
   // ==================================================
@@ -227,16 +225,12 @@ describe("Media upload integration tests", () => {
 
       // Remove original image.
       if (media.storage_key) {
-        await fs.rm(path.join(mediaStorageDir, media.storage_key), {
-          force: true,
-        });
+        await getMediaStorage().deleteFile("originals", media.storage_key);
       }
 
       // Remove generated thumbnail.
       if (media.thumbnail_key) {
-        await fs.rm(path.join(mediaThumbnailDir, media.thumbnail_key), {
-          force: true,
-        });
+        await getMediaStorage().deleteFile("thumbnails", media.thumbnail_key);
       }
     }
 
@@ -293,8 +287,8 @@ describe("Media upload integration tests", () => {
 
     // Verify original image exists.
     await expect(
-      fs.access(path.join(mediaStorageDir, uploadedImage.storage_key)),
-    ).resolves.toBeUndefined();
+      getMediaStorage().fileExists("originals", uploadedImage.storage_key),
+    ).resolves.toBe(true);
 
     // Verify PostgreSQL metadata.
     const dbResult = await pool.query(
@@ -395,8 +389,8 @@ describe("Media upload integration tests", () => {
 
       // Verify original file.
       await expect(
-        fs.access(path.join(mediaStorageDir, image.storage_key)),
-      ).resolves.toBeUndefined();
+        getMediaStorage().fileExists("originals", image.storage_key),
+      ).resolves.toBe(true);
 
       // Verify database record.
       const dbResult = await pool.query(
@@ -558,8 +552,8 @@ describe("Media upload integration tests", () => {
 
     // Original image must be preserved.
     await expect(
-      fs.access(path.join(mediaStorageDir, uploadedImage.storage_key)),
-    ).resolves.toBeUndefined();
+      getMediaStorage().fileExists("originals", uploadedImage.storage_key),
+    ).resolves.toBe(true);
 
     // Database record must be preserved.
     const dbResult = await pool.query(
@@ -642,8 +636,8 @@ describe("Media upload integration tests", () => {
 
     // Original image must be preserved.
     await expect(
-      fs.access(path.join(mediaStorageDir, uploadedImage.storage_key)),
-    ).resolves.toBeUndefined();
+      getMediaStorage().fileExists("originals", uploadedImage.storage_key),
+    ).resolves.toBe(true);
 
     // Database record must be preserved.
     const dbResult = await pool.query(
@@ -719,8 +713,8 @@ describe("Media upload integration tests", () => {
       expect(document.storage_key).toBeDefined();
 
       await expect(
-        fs.access(path.join(mediaStorageDir, document.storage_key)),
-      ).resolves.toBeUndefined();
+        getMediaStorage().fileExists("originals", document.storage_key),
+      ).resolves.toBe(true);
 
       const dbResult = await pool.query(
         `
@@ -981,8 +975,8 @@ describe("Media upload integration tests", () => {
     expect(audio?.storage_key).toBeDefined();
 
     await expect(
-      fs.access(path.join(mediaStorageDir, audio.storage_key)),
-    ).resolves.toBeUndefined();
+      getMediaStorage().fileExists("originals", audio.storage_key),
+    ).resolves.toBe(true);
 
     const dbResult = await pool.query(
       `
@@ -1034,8 +1028,8 @@ describe("Media upload integration tests", () => {
     expect(video?.storage_key).toBeDefined();
 
     await expect(
-      fs.access(path.join(mediaStorageDir, video.storage_key)),
-    ).resolves.toBeUndefined();
+      getMediaStorage().fileExists("originals", video.storage_key),
+    ).resolves.toBe(true);
 
     const dbResult = await pool.query(
       `

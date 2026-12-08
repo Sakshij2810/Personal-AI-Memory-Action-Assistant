@@ -1,12 +1,7 @@
 import { Worker } from "bullmq";
-import fs from "node:fs/promises";
-import path from "node:path";
 
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
-import {
-  mediaStorageDir,
-  videoFrameStorageDir,
-} from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 import type { ProcessVideoJobData } from "../queues/video-processing.queue.js";
 
@@ -51,44 +46,8 @@ export const videoWorker = new Worker<ProcessVideoJobData>(
         throw new Error("Unsupported video MIME type.");
       }
 
-      if (
-        !media.storageKey ||
-        path.isAbsolute(media.storageKey) ||
-        media.storageKey.includes("\0")
-      ) {
-        throw new Error("Invalid video storage path.");
-      }
-
-      const videoPath = path.resolve(mediaStorageDir, media.storageKey);
-      const relativePath = path.relative(mediaStorageDir, videoPath);
-
-      if (
-        !relativePath ||
-        relativePath === ".." ||
-        relativePath.startsWith(`..${path.sep}`) ||
-        path.isAbsolute(relativePath)
-      ) {
-        throw new Error("Invalid video storage path.");
-      }
-
-      let stats: Awaited<ReturnType<typeof fs.stat>>;
-
-      try {
-        stats = await fs.stat(videoPath);
-      } catch (error) {
-        if (
-          error instanceof Error &&
-          "code" in error &&
-          error.code === "ENOENT"
-        ) {
-          throw new Error("Video file is missing or empty.");
-        }
-
-        throw error;
-      }
-
-      if (!stats.isFile() || stats.size === 0) {
-        throw new Error("Video file is missing or empty.");
+      if (!media.storageKey) {
+        throw new Error("Invalid video storage key.");
       }
 
       const frames = await extractVideoFrames({
@@ -129,10 +88,14 @@ export const videoWorker = new Worker<ProcessVideoJobData>(
         sceneCount,
       };
     } catch (error) {
-      await fs.rm(path.join(videoFrameStorageDir, mediaId), {
-        recursive: true,
-        force: true,
-      });
+      try {
+        await getMediaStorage().deletePrefix("video-frames", mediaId);
+      } catch (cleanupError) {
+        console.error(
+          `Failed to clean up video frames for ${mediaId}:`,
+          cleanupError,
+        );
+      }
 
       await markAudioVideoProcessingFailed(
         "video",

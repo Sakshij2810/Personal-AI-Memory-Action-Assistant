@@ -1,11 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import { spawn } from "node:child_process";
 
-import {
-  mediaStorageDir,
-  videoFrameStorageDir,
-} from "../../../config/media-storage.js";
+import { getMediaStorage } from "../../../services/storage/storage.service.js";
 
 const TARGET_INTERVAL_SECONDS = 10;
 const MAX_FRAMES = 30;
@@ -16,7 +14,6 @@ export interface ExtractedVideoFrame {
   frameIndex: number;
   timestampSeconds: number;
   storageKey: string;
-  absolutePath: string;
 }
 
 function validateMediaId(mediaId: string): void {
@@ -28,30 +25,6 @@ function validateMediaId(mediaId: string): void {
   ) {
     throw new Error("Invalid media ID for video frame extraction.");
   }
-}
-
-function resolveVideoPath(storageKey: string): string {
-  if (
-    !storageKey ||
-    path.isAbsolute(storageKey) ||
-    storageKey.includes("\0")
-  ) {
-    throw new Error("Invalid video storage path.");
-  }
-
-  const videoPath = path.resolve(mediaStorageDir, storageKey);
-  const relativePath = path.relative(mediaStorageDir, videoPath);
-
-  if (
-    !relativePath ||
-    relativePath === ".." ||
-    relativePath.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relativePath)
-  ) {
-    throw new Error("Invalid video storage path.");
-  }
-
-  return videoPath;
 }
 
 export function getVideoFrameTimestamps(durationSeconds: number): number[] {
@@ -136,65 +109,79 @@ export async function extractVideoFrames(input: {
 }): Promise<ExtractedVideoFrame[]> {
   validateMediaId(input.mediaId);
 
-  const videoPath = resolveVideoPath(input.storageKey);
-  const timestamps = getVideoFrameTimestamps(input.durationSeconds);
-
-  const videoDirectory = path.join(videoFrameStorageDir, input.mediaId);
-
-  const relativeDirectory = path.relative(videoFrameStorageDir, videoDirectory);
-
-  if (
-    relativeDirectory !== input.mediaId ||
-    path.isAbsolute(relativeDirectory)
-  ) {
-    throw new Error("Invalid video frame output directory.");
+  if (!input.storageKey) {
+    throw new Error("Invalid video storage key.");
   }
 
-  await fs.mkdir(videoDirectory, { recursive: true });
-
-  const frames: ExtractedVideoFrame[] = [];
+  const timestamps = getVideoFrameTimestamps(input.durationSeconds);
+  const temporaryDirectory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "memosphere-video-"),
+  );
+  const storage = getMediaStorage();
+  const uploadedKeys: string[] = [];
 
   try {
-    const videoStats = await fs.stat(videoPath);
+    return await storage.withLocalFile(
+      "originals",
+      input.storageKey,
+      async (videoPath) => {
+        const videoStats = await fs.stat(videoPath);
 
-    if (!videoStats.isFile() || videoStats.size === 0) {
-      throw new Error("Video file is missing or empty.");
-    }
+        if (!videoStats.isFile() || videoStats.size === 0) {
+          throw new Error("Video file is missing or empty.");
+        }
 
-    for (const [frameIndex, timestampSeconds] of timestamps.entries()) {
-      const filename = `frame-${String(frameIndex).padStart(3, "0")}.jpg`;
-      const outputPath = path.join(videoDirectory, filename);
+        const frames: ExtractedVideoFrame[] = [];
 
-      await runFfmpeg([
-        "-hide_banner",
-        "-loglevel", "error",
-        "-ss", timestampSeconds.toFixed(3),
-        "-i", videoPath,
-        "-frames:v", "1",
-        "-q:v", String(JPEG_QUALITY),
-        "-y",
-        outputPath,
-      ]);
+        for (const [frameIndex, timestampSeconds] of timestamps.entries()) {
+          const filename = `frame-${String(frameIndex).padStart(3, "0")}.jpg`;
+          const outputPath = path.join(temporaryDirectory, filename);
+          const storageKey = path.posix.join(input.mediaId, filename);
 
-      const frameStats = await fs.stat(outputPath);
+          await runFfmpeg([
+            "-hide_banner",
+            "-loglevel", "error",
+            "-ss", timestampSeconds.toFixed(3),
+            "-i", videoPath,
+            "-frames:v", "1",
+            "-q:v", String(JPEG_QUALITY),
+            "-y",
+            outputPath,
+          ]);
 
-      if (!frameStats.isFile() || frameStats.size === 0) {
-        throw new Error(
-          `FFmpeg produced an empty frame at ${timestampSeconds}s.`,
-        );
-      }
+          const frameStats = await fs.stat(outputPath);
 
-      frames.push({
-        frameIndex,
-        timestampSeconds,
-        storageKey: path.posix.join(input.mediaId, filename),
-        absolutePath: outputPath,
-      });
-    }
+          if (!frameStats.isFile() || frameStats.size === 0) {
+            throw new Error(
+              `FFmpeg produced an empty frame at ${timestampSeconds}s.`,
+            );
+          }
 
-    return frames;
+          await storage.putFile({
+            area: "video-frames",
+            key: storageKey,
+            sourcePath: outputPath,
+            contentType: "image/jpeg",
+          });
+
+          uploadedKeys.push(storageKey);
+
+          frames.push({
+            frameIndex,
+            timestampSeconds,
+            storageKey,
+          });
+        }
+
+        return frames;
+      },
+    );
   } catch (error) {
-    await fs.rm(videoDirectory, { recursive: true, force: true });
+    await Promise.allSettled(
+      uploadedKeys.map((key) => storage.deleteFile("video-frames", key)),
+    );
     throw error;
+  } finally {
+    await fs.rm(temporaryDirectory, { recursive: true, force: true });
   }
 }

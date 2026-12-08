@@ -1,7 +1,5 @@
 import pool from "../config/db.js";
-import fs from "node:fs";
-import path from "node:path";
-import { mediaStorageDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 import {
   generateEvaluationTextEmbedding,
@@ -32,9 +30,7 @@ async function main() {
     }
 
     const media = result.rows[0];
-    const imagePath = path.resolve(mediaStorageDir, media.storage_key);
-
-    const image = fs.readFileSync(imagePath);
+    const image = await getMediaStorage().getFile("originals", media.storage_key);
 
     for (const provider of providers) {
       console.log(`\n--- ${provider.toUpperCase()} ---`);

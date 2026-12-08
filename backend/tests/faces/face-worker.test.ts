@@ -39,7 +39,7 @@ const mocks = vi.hoisted(() => {
   return {
     FakeWorker,
     FakeQueue,
-    readFile: vi.fn(),
+    getFile: vi.fn(),
     poolQuery: vi.fn(),
     markFaceProcessingStarted: vi.fn(),
     markFaceProcessingFailed: vi.fn(),
@@ -56,10 +56,6 @@ vi.mock("bullmq", () => ({
   Queue: mocks.FakeQueue,
 }));
 
-vi.mock("node:fs/promises", () => ({
-  readFile: mocks.readFile,
-}));
-
 vi.mock("../../config/db.js", () => ({
   default: {
     query: mocks.poolQuery,
@@ -70,8 +66,10 @@ vi.mock("../../shared/redis/bullmq-connection.js", () => ({
   default: {},
 }));
 
-vi.mock("../../config/media-storage.js", () => ({
-  mediaStorageDir: "/tmp/memora-test-media",
+vi.mock("../../services/storage/storage.service.js", () => ({
+  getMediaStorage: () => ({
+    getFile: mocks.getFile,
+  }),
 }));
 
 vi.mock("../../lib/env.js", () => ({
@@ -171,7 +169,11 @@ describe("Face worker tests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mocks.readFile.mockResolvedValue(IMAGE_BUFFER);
+    mocks.getFile.mockImplementation((_area: string, key: string) =>
+      key.includes("..")
+        ? Promise.reject(new Error("Invalid storage key."))
+        : Promise.resolve(IMAGE_BUFFER),
+    );
 
     mocks.markFaceProcessingStarted.mockResolvedValue(undefined);
     mocks.markFaceProcessingFailed.mockResolvedValue(undefined);
@@ -224,9 +226,7 @@ describe("Face worker tests", () => {
 
       expect(mocks.markFaceProcessingStarted).toHaveBeenCalledWith(MEDIA_ID);
 
-      expect(mocks.readFile).toHaveBeenCalledWith(
-        "/tmp/memora-test-media/photo.jpg",
-      );
+      expect(mocks.getFile).toHaveBeenCalledWith("originals", "photo.jpg");
 
       expect(mocks.generateFaceCrops).toHaveBeenCalledWith(
         IMAGE_BUFFER,
@@ -324,7 +324,7 @@ describe("Face worker tests", () => {
       });
 
       expect(mocks.markFaceProcessingStarted).not.toHaveBeenCalled();
-      expect(mocks.readFile).not.toHaveBeenCalled();
+      expect(mocks.getFile).not.toHaveBeenCalled();
       expect(mocks.generateFaceCrops).not.toHaveBeenCalled();
       expect(mocks.saveDetectedFaces).not.toHaveBeenCalled();
     });
@@ -364,7 +364,7 @@ describe("Face worker tests", () => {
 
       expect(mocks.markFaceProcessingStarted).not.toHaveBeenCalled();
       expect(mocks.markFaceProcessingFailed).not.toHaveBeenCalled();
-      expect(mocks.readFile).not.toHaveBeenCalled();
+      expect(mocks.getFile).not.toHaveBeenCalled();
       expect(mocks.generateFaceCrops).not.toHaveBeenCalled();
       expect(mocks.saveDetectedFaces).not.toHaveBeenCalled();
     });
@@ -375,11 +375,14 @@ describe("Face worker tests", () => {
       });
 
       await expect(runProcessor()).rejects.toThrow(
-        "Invalid image storage path.",
+        "Invalid storage key.",
       );
 
-      expect(mocks.markFaceProcessingStarted).not.toHaveBeenCalled();
-      expect(mocks.readFile).not.toHaveBeenCalled();
+      expect(mocks.markFaceProcessingStarted).toHaveBeenCalledWith(MEDIA_ID);
+      expect(mocks.getFile).toHaveBeenCalledWith(
+        "originals",
+        "../../etc/passwd",
+      );
     });
 
     it("rejects invalid Python response structure", async () => {
@@ -490,12 +493,12 @@ describe("Face worker tests", () => {
   });
 
   describe("processing failures", () => {
-    it("propagates filesystem read errors", async () => {
+    it("propagates storage read errors", async () => {
       mockExistingMedia();
 
-      mocks.readFile.mockRejectedValue(new Error("File not found"));
+      mocks.getFile.mockRejectedValue(new Error("Stored image not found"));
 
-      await expect(runProcessor()).rejects.toThrow("File not found");
+      await expect(runProcessor()).rejects.toThrow("Stored image not found");
 
       expect(mocks.markFaceProcessingStarted).toHaveBeenCalledWith(MEDIA_ID);
 

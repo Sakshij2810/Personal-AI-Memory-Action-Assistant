@@ -1,10 +1,8 @@
 import { Worker } from "bullmq";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
-import { mediaStorageDir } from "../config/media-storage.js";
 import { env } from "../lib/env.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import pool from "../config/db.js";
 
 import type { ProcessFaceJobData } from "../queues/face.queue.js";
@@ -100,17 +98,6 @@ const validatePythonResponse = (data: unknown): DetectedFaceDetection[] => {
   });
 };
 
-const isSafeStoragePath = (filePath: string) => {
-  const relativePath = path.relative(mediaStorageDir, filePath);
-
-  return (
-    relativePath !== "" &&
-    relativePath !== ".." &&
-    !relativePath.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relativePath)
-  );
-};
-
 export const faceWorker = new Worker<ProcessFaceJobData>(
   "face-processing",
 
@@ -152,18 +139,14 @@ export const faceWorker = new Worker<ProcessFaceJobData>(
       };
     }
 
-    // 4. Resolve and validate original image path.
-    const imagePath = path.resolve(mediaStorageDir, storage_key);
-
-    if (!isSafeStoragePath(imagePath)) {
-      throw new Error("Invalid image storage path.");
-    }
-
-    // 5. Mark this attempt as processing.
+    // 4. Mark this attempt as processing.
     await markFaceProcessingStarted(mediaId);
 
-    // 6. Read original image.
-    const imageBuffer = await readFile(imagePath);
+    // 5. Read original image through the configured storage provider.
+    const imageBuffer = await getMediaStorage().getFile(
+      "originals",
+      storage_key,
+    );
 
     // 7. Send original image to Python Face Service.
     const formData = new FormData();
@@ -173,7 +156,7 @@ export const faceWorker = new Worker<ProcessFaceJobData>(
       new Blob([new Uint8Array(imageBuffer)], {
         type: mime_type,
       }),
-      path.basename(storage_key),
+      storage_key.split("/").pop() || "image",
     );
 
     const response = await fetch(

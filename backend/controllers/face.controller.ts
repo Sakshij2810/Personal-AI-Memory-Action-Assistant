@@ -1,14 +1,12 @@
 // backend/controllers/face.controller.ts
 
-import path from "node:path";
-import { faceCropStorageDir } from "../config/media-storage.js";
 import {
   findFaceCropForUser,
   findFaceGroups,
   findSimilarFaces,
 } from "../services/faces/face.repository.js";
 import { type Request, type Response } from "express";
-import { readFile } from "node:fs/promises";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import {
   assignFaceToPersonForUser,
   confirmPersonIdentity,
@@ -189,23 +187,15 @@ export const getFaceImage = async (req: Request, res: Response) => {
       });
     }
 
-    const imagePath = path.resolve(faceCropStorageDir, cropKey);
-
-    const relativePath = path.relative(faceCropStorageDir, imagePath);
-
-    if (
-      relativePath === "" ||
-      relativePath === ".." ||
-      relativePath.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relativePath)
-    ) {
-      return res.status(400).json({
+    const storage = getMediaStorage();
+    if (!(await storage.fileExists("face-crops", cropKey))) {
+      return res.status(404).json({
         success: false,
-        message: "Invalid face image path.",
+        message: "Face image not found.",
       });
     }
 
-    const imageBuffer = await readFile(imagePath);
+    const imageBuffer = await storage.getFile("face-crops", cropKey);
 
     res.setHeader("Content-Type", "image/webp");
     res.setHeader("Cache-Control", "private, max-age=3600");

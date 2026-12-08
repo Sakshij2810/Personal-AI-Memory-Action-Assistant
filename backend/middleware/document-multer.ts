@@ -2,9 +2,9 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import multer from "multer";
 
-import { mediaStorageDir } from "../config/media-storage.js";
+import { uploadStagingDir } from "../config/upload-staging.js";
 
-export const documentStorageDir = mediaStorageDir;
+export const documentStorageDir = uploadStagingDir;
 
 fs.mkdirSync(documentStorageDir, { recursive: true });
 
@@ -23,10 +23,7 @@ const mimeExtensions: Record<string, string> = {
 };
 
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, documentStorageDir);
-  },
-
+  destination: (_req, _file, cb) => cb(null, documentStorageDir),
   filename: (_req, file, cb) => {
     const extension = mimeExtensions[file.mimetype];
 

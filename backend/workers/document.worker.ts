@@ -1,8 +1,6 @@
 import { Worker } from "bullmq";
-import path from "node:path";
 
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
-import { mediaStorageDir } from "../config/media-storage.js";
 
 import type { ProcessDocumentJobData } from "../queues/document-processing.queue.js";
 
@@ -20,6 +18,7 @@ import { generateTextEmbedding } from "../services/ai/rag/embeddings/embedding.s
 import { saveDocumentChunkEmbeddings } from "../services/ai/rag/vector-store/embedding.repository.js";
 import pool from "../config/db.js";
 import { recoverUnqueuedDocumentJobs } from "../helpers/document-processing.helper.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 export const documentWorker = new Worker<ProcessDocumentJobData>(
   "document-processing",
@@ -51,26 +50,21 @@ export const documentWorker = new Worker<ProcessDocumentJobData>(
 
       const { storage_key, mime_type } = mediaResult.rows[0];
 
-      const documentPath = path.resolve(mediaStorageDir, storage_key);
-      const relativePath = path.relative(mediaStorageDir, documentPath);
+      const result = await getMediaStorage().withLocalFile(
+        "originals",
+        storage_key,
+        async (documentPath) => {
+          if (mime_type === "application/pdf") {
+            return processPDFDocument(documentPath);
+          }
 
-      if (
-        relativePath === "" ||
-        relativePath === ".." ||
-        relativePath.startsWith(`..${path.sep}`) ||
-        path.isAbsolute(relativePath)
-      ) {
-        throw new Error("Invalid document storage path.");
-      }
+          if (["image/jpeg", "image/png", "image/webp"].includes(mime_type)) {
+            return processImageDocument(documentPath);
+          }
 
-      const result =
-        mime_type === "application/pdf"
-          ? await processPDFDocument(documentPath)
-          : ["image/jpeg", "image/png", "image/webp"].includes(mime_type)
-            ? await processImageDocument(documentPath)
-            : (() => {
-                throw new Error(`Unsupported document MIME type: ${mime_type}`);
-              })();
+          throw new Error(`Unsupported document MIME type: ${mime_type}`);
+        },
+      );
 
       const extraction = await extractDocumentFields(
         result.pages.map((page) => ({

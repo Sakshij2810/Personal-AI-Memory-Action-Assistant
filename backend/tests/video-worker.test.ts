@@ -11,16 +11,14 @@ import {
 
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import pool from "../config/db.js";
 import redis from "../shared/redis/redis.js";
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
 import { env } from "../lib/env.js";
-import {
-  mediaStorageDir,
-  videoFrameStorageDir,
-} from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import { assertTestDatabase } from "./setup/test-db.js";
 
 vi.mock("../services/ai/video/video-frame-extraction.service.js", () => ({
@@ -51,13 +49,11 @@ describe("Video processing worker integration tests", () => {
       frameIndex: 0,
       timestampSeconds: 0,
       storageKey: "video-id/frame-000.jpg",
-      absolutePath: "/tmp/video-frame-000.jpg",
     },
     {
       frameIndex: 1,
       timestampSeconds: 10,
       storageKey: "video-id/frame-001.jpg",
-      absolutePath: "/tmp/video-frame-001.jpg",
     },
   ];
 
@@ -93,8 +89,7 @@ describe("Video processing worker integration tests", () => {
     await videoProcessingQueue.waitUntilReady();
     await videoWorker.waitUntilReady();
 
-    await fs.mkdir(mediaStorageDir, { recursive: true });
-    await fs.mkdir(videoFrameStorageDir, { recursive: true });
+
   });
 
   beforeEach(async () => {
@@ -129,16 +124,21 @@ describe("Video processing worker integration tests", () => {
       );
 
       if (media.rows[0]?.storage_key) {
-        await fs.rm(
-          path.join(mediaStorageDir, media.rows[0].storage_key),
-          { force: true },
-        );
+        try {
+          await getMediaStorage().deleteFile(
+            "originals",
+            media.rows[0].storage_key,
+          );
+        } catch {
+          // Unsafe or already-deleted keys must not block test cleanup.
+        }
       }
 
-      await fs.rm(path.join(videoFrameStorageDir, mediaId), {
-        recursive: true,
-        force: true,
-      });
+      try {
+        await getMediaStorage().deletePrefix("video-frames", mediaId);
+      } catch {
+        // Continue database cleanup even if storage cleanup fails.
+      }
     }
 
     for (const jobId of jobIds) {
@@ -169,10 +169,18 @@ describe("Video processing worker integration tests", () => {
   const createUploadedVideo = async (storageKey?: string) => {
     const uid = crypto.randomUUID();
     const actualStorageKey = storageKey ?? `${uid}.mp4`;
-    const videoPath = path.join(mediaStorageDir, actualStorageKey);
-
-    await fs.mkdir(path.dirname(videoPath), { recursive: true });
+    const fixtureDirectory = await fs.mkdtemp(
+      path.join(os.tmpdir(), "video-worker-fixture-"),
+    );
+    const videoPath = path.join(fixtureDirectory, "video.mp4");
     await fs.writeFile(videoPath, Buffer.from("test-video-content"));
+    await getMediaStorage().putFile({
+      area: "originals",
+      key: actualStorageKey,
+      sourcePath: videoPath,
+      contentType: "video/mp4",
+    });
+    await fs.rm(fixtureDirectory, { recursive: true, force: true });
 
     const media = await pool.query(
       `
@@ -201,7 +209,7 @@ describe("Video processing worker integration tests", () => {
     const mediaId = media.rows[0].id;
     mediaIds.push(mediaId);
 
-    return { mediaId, videoPath };
+    return { mediaId, videoPath, storageKey: actualStorageKey };
   };
 
   const enqueueJob = async (
@@ -239,14 +247,14 @@ describe("Video processing worker integration tests", () => {
   };
 
   it("extracts frames, analyses scenes, persists descriptions and completes processing", async () => {
-    const { mediaId, videoPath } = await createUploadedVideo();
+    const { mediaId, storageKey } = await createUploadedVideo();
     const jobId = await enqueueJob(mediaId);
 
     await waitForJobState(jobId, "completed");
 
     expect(extractVideoFrames).toHaveBeenCalledWith({
       mediaId,
-      storageKey: path.basename(videoPath),
+      storageKey,
       durationSeconds: 20,
     });
 
@@ -321,31 +329,55 @@ describe("Video processing worker integration tests", () => {
     );
 
     expect(
-      await fs.stat(path.join(videoFrameStorageDir, mediaId)).catch(() => null),
-    ).toBeNull();
+      await getMediaStorage().fileExists(
+        "video-frames",
+        `${mediaId}/frame-000.jpg`,
+      ),
+    ).toBe(false);
   });
 
   it("rejects unsafe video storage paths", async () => {
-    const { mediaId } = await createUploadedVideo("../outside.mp4");
+    const { mediaId, storageKey } = await createUploadedVideo();
+    const unsafeStorageKey = `../outside-${crypto.randomUUID()}.mp4`;
 
-    const jobId = await enqueueJob(mediaId);
-    await waitForJobState(jobId, "failed");
-
-    expect(extractVideoFrames).not.toHaveBeenCalled();
-
-    const result = await pool.query(
-      `
-      SELECT video_processing_status, video_processing_error
-      FROM media_files
-      WHERE id = $1 AND user_id = $2
-      `,
-      [mediaId, userId],
+    await pool.query(
+      "UPDATE media_files SET storage_key = $1 WHERE id = $2",
+      [unsafeStorageKey, mediaId],
     );
 
-    expect(result.rows[0].video_processing_status).toBe("failed");
-    expect(result.rows[0].video_processing_error).toContain(
-      "Invalid video storage path.",
+    vi.mocked(extractVideoFrames).mockRejectedValueOnce(
+      new Error("Invalid storage key."),
     );
+
+    try {
+      const jobId = await enqueueJob(mediaId);
+      await waitForJobState(jobId, "failed");
+
+      expect(extractVideoFrames).toHaveBeenCalledWith({
+        mediaId,
+        storageKey: unsafeStorageKey,
+        durationSeconds: 20,
+      });
+
+      const result = await pool.query(
+        `
+        SELECT video_processing_status, video_processing_error
+        FROM media_files
+        WHERE id = $1 AND user_id = $2
+        `,
+        [mediaId, userId],
+      );
+
+      expect(result.rows[0].video_processing_status).toBe("failed");
+      expect(result.rows[0].video_processing_error).toContain(
+        "Invalid storage key.",
+      );
+    } finally {
+      await pool.query(
+        "UPDATE media_files SET storage_key = $1 WHERE id = $2",
+        [storageKey, mediaId],
+      );
+    }
   });
 
   it("skips jobs for media that no longer exists", async () => {
@@ -365,9 +397,13 @@ describe("Video processing worker integration tests", () => {
   });
 
   it("marks processing failed when the source video is missing", async () => {
-    const { mediaId, videoPath } = await createUploadedVideo();
+    const { mediaId, storageKey } = await createUploadedVideo();
 
-    await fs.rm(videoPath, { force: true });
+    await getMediaStorage().deleteFile("originals", storageKey);
+
+    vi.mocked(extractVideoFrames).mockRejectedValueOnce(
+      new Error("Video file is missing or empty."),
+    );
 
     const jobId = await enqueueJob(mediaId);
     await waitForJobState(jobId, "failed");

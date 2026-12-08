@@ -1,9 +1,7 @@
 import { Worker } from "bullmq";
-import path from "node:path";
 import fs from "node:fs/promises";
 
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
-import { mediaStorageDir } from "../config/media-storage.js";
 
 import type { ProcessAudioJobData } from "../queues/audio-processing.queue.js";
 
@@ -17,6 +15,7 @@ import { transcribeAudioWithChunks } from "../services/ai/audio/audio-chunking.s
 import { segmentTranscribedWords } from "../services/ai/audio/audio-transcript-segmentation.service.js";
 import { persistAudioTranscript } from "../services/audio-video/audio-transcript.repository.js";
 import { recoverUnqueuedAudioJobs } from "../helpers/audio-processing.helper.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 export const audioWorker = new Worker<ProcessAudioJobData>(
   "audio-processing",
@@ -44,42 +43,36 @@ export const audioWorker = new Worker<ProcessAudioJobData>(
         throw new Error("Unsupported audio MIME type.");
       }
 
-      const audioPath = path.resolve(mediaStorageDir, media.storageKey);
-      const relativePath = path.relative(mediaStorageDir, audioPath);
+      const words = await getMediaStorage().withLocalFile(
+        "originals",
+        media.storageKey,
+        async (audioPath) => {
+          let stats: Awaited<ReturnType<typeof fs.stat>>;
 
-      if (
-        relativePath === "" ||
-        relativePath === ".." ||
-        relativePath.startsWith(`..${path.sep}`) ||
-        path.isAbsolute(relativePath)
-      ) {
-        throw new Error("Invalid audio storage path.");
-      }
+          try {
+            stats = await fs.stat(audioPath);
+          } catch (error) {
+            if (
+              error instanceof Error &&
+              "code" in error &&
+              error.code === "ENOENT"
+            ) {
+              throw new Error("Audio file is missing or empty.");
+            }
 
-      let stats: Awaited<ReturnType<typeof fs.stat>>;
+            throw error;
+          }
 
-      try {
-        stats = await fs.stat(audioPath);
-      } catch (error) {
-        if (
-          error instanceof Error &&
-          "code" in error &&
-          error.code === "ENOENT"
-        ) {
-          throw new Error("Audio file is missing or empty.");
-        }
+          if (!stats.isFile() || stats.size === 0) {
+            throw new Error("Audio file is missing or empty.");
+          }
 
-        throw error;
-      }
-
-      if (!stats.isFile() || stats.size === 0) {
-        throw new Error("Audio file is missing or empty.");
-      }
-
-      const words = await transcribeAudioWithChunks(
-        audioPath,
-        media.mimeType,
-        media.durationSeconds,
+          return transcribeAudioWithChunks(
+            audioPath,
+            media.mimeType,
+            media.durationSeconds,
+          );
+        },
       );
 
       const segments = segmentTranscribedWords(

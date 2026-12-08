@@ -14,6 +14,7 @@ import {
 import sharp from "sharp";
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import crypto from "node:crypto";
 
 import pool from "../config/db.js";
@@ -21,7 +22,7 @@ import redis from "../shared/redis/redis.js";
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
 import imageAnalysisQueue from "../queues/analysis.queue.js";
 
-import { mediaStorageDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import { env } from "../lib/env.js";
 
 // Mock only the AI service. The queue, worker and database remain real.
@@ -78,7 +79,7 @@ describe("Image analysis worker integration tests", () => {
     await imageAnalysisQueue.waitUntilReady();
     await analysisWorker.waitUntilReady();
 
-    await fs.mkdir(mediaStorageDir, { recursive: true });
+    
   });
 
   // ==================================================
@@ -126,9 +127,7 @@ describe("Image analysis worker integration tests", () => {
 
     for (const media of result.rows) {
       if (media.storage_key) {
-        await fs.rm(path.join(mediaStorageDir, media.storage_key), {
-          force: true,
-        });
+        await getMediaStorage().deleteFile("originals", media.storage_key);
       }
     }
 
@@ -166,7 +165,7 @@ describe("Image analysis worker integration tests", () => {
   const createUploadedMedia = async () => {
     const storageKey = `${crypto.randomUUID()}.png`;
 
-    const originalPath = path.join(mediaStorageDir, storageKey);
+    const originalPath = path.join(os.tmpdir(), storageKey);
 
     const imageBuffer = await sharp({
       create: {
@@ -180,6 +179,7 @@ describe("Image analysis worker integration tests", () => {
       .toBuffer();
 
     await fs.writeFile(originalPath, imageBuffer);
+    await getMediaStorage().putFile({ area: "originals", key: storageKey, sourcePath: originalPath, contentType: "image/png" });
 
     const fileStats = await fs.stat(originalPath);
 
@@ -253,7 +253,7 @@ describe("Image analysis worker integration tests", () => {
   // ==================================================
 
   it("analyses an image and saves its description and labels", async () => {
-    const { mediaId, originalPath } = await createUploadedMedia();
+    const { mediaId, originalPath, storageKey } = await createUploadedMedia();
 
     vi.mocked(aiService.analyzeImage).mockResolvedValue(mockAnalysis);
 
@@ -271,7 +271,7 @@ describe("Image analysis worker integration tests", () => {
     expect(aiInput.mimeType).toBe("image/png");
     expect(Buffer.isBuffer(aiInput.imageBuffer)).toBe(true);
 
-    await expect(fs.access(originalPath)).resolves.toBeUndefined();
+    await expect(getMediaStorage().fileExists("originals", storageKey)).resolves.toBe(true);
 
     // Verify the saved PostgreSQL analysis.
     const result = await pool.query(
@@ -310,7 +310,7 @@ describe("Image analysis worker integration tests", () => {
   // ==================================================
 
   it("analyses the original image even when thumbnail processing has failed", async () => {
-    const { mediaId, originalPath } = await createUploadedMedia();
+    const { mediaId, originalPath, storageKey } = await createUploadedMedia();
 
     // Simulate thumbnail generation failure.
     await pool.query(
@@ -337,7 +337,7 @@ describe("Image analysis worker integration tests", () => {
     expect(Buffer.isBuffer(aiInput.imageBuffer)).toBe(true);
 
     // The original image must still exist.
-    await expect(fs.access(originalPath)).resolves.toBeUndefined();
+    await expect(getMediaStorage().fileExists("originals", storageKey)).resolves.toBe(true);
 
     const result = await pool.query(
       `
@@ -464,7 +464,7 @@ describe("Image analysis worker integration tests", () => {
   // ==================================================
 
   it("skips the analysis job when the media record has been deleted", async () => {
-    const { mediaId, originalPath } = await createUploadedMedia();
+    const { mediaId, originalPath, storageKey } = await createUploadedMedia();
 
     // Pause the worker so the job cannot start before deletion.
     await analysisWorker.pause();

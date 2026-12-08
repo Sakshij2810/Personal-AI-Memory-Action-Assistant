@@ -1,9 +1,6 @@
 import { Worker } from "bullmq";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
-import { mediaStorageDir } from "../config/media-storage.js";
 import pool from "../config/db.js";
 import type { GenerateEmbeddingJobData } from "../queues/embedding.queue.js";
 
@@ -13,22 +10,7 @@ import {
 } from "../services/ai/rag/embeddings/embedding.service.js";
 import { saveMemoryEmbedding } from "../services/ai/rag/vector-store/embedding.repository.js";
 import { recoverUnqueuedEmbeddingJobs } from "../helpers/embedding.helper.js";
-
-function resolveSafeMediaPath(storageKey: string): string {
-  const resolved = path.resolve(mediaStorageDir, storageKey);
-  const relative = path.relative(mediaStorageDir, resolved);
-
-  if (
-    !relative ||
-    relative === ".." ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  ) {
-    throw new Error("Invalid media storage path.");
-  }
-
-  return resolved;
-}
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(
   "memory-embedding",
@@ -84,8 +66,10 @@ export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(
         embedding: textEmbedding,
       });
 
-      const imagePath = resolveSafeMediaPath(media.storage_key);
-      const imageBuffer = await readFile(imagePath);
+      const imageBuffer = await getMediaStorage().getFile(
+        "originals",
+        media.storage_key,
+      );
       const imageEmbedding = await generateImageEmbedding(
         imageBuffer,
         media.mime_type,

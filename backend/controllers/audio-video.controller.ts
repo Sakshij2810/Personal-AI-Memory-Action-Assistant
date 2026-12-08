@@ -1,23 +1,7 @@
 import type { Request, Response } from "express";
-import fs from "node:fs/promises";
-import { createReadStream } from "node:fs";
-import path from "node:path";
 import pool from "../config/db.js";
-import { mediaStorageDir, videoFrameStorageDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
-const isSafePath = (base: string, key: string): string | null => {
-  if (
-    !key ||
-    key.includes("\0") ||
-    key.includes("\\") ||
-    path.isAbsolute(key)
-  ) {
-    return null;
-  }
-
-  const resolved = path.resolve(base, key);
-  return resolved.startsWith(base + path.sep) ? resolved : null;
-};
 
 export const getAudioVideoLibrary = async (req: Request, res: Response) => {
   try {
@@ -204,23 +188,22 @@ export const streamAudioVideo = async (req: Request, res: Response) => {
       });
     }
 
-    const filePath = isSafePath(mediaStorageDir, media.storage_key);
-    if (!filePath) {
-      return res.status(400).json({
+    const storage = getMediaStorage();
+    const fileSize = Number(media.file_size);
+
+    if (!Number.isSafeInteger(fileSize) || fileSize < 0) {
+      return res.status(500).json({
         success: false,
-        message: "Invalid media storage path.",
+        message: "Invalid media file size.",
       });
     }
 
-    const fileStat = await fs.stat(filePath).catch(() => null);
-    if (!fileStat?.isFile()) {
+    if (!(await storage.fileExists("originals", media.storage_key))) {
       return res.status(404).json({
         success: false,
         message: "Media file not found.",
       });
     }
-
-    const fileSize = fileStat.size;
     const range = req.headers.range;
 
     res.setHeader("Content-Type", media.mime_type);
@@ -230,7 +213,16 @@ export const streamAudioVideo = async (req: Request, res: Response) => {
     if (!range) {
       res.setHeader("Content-Length", fileSize);
       res.status(200);
-      createReadStream(filePath).pipe(res);
+      const stream = await storage.getReadStream("originals", media.storage_key);
+      stream.on("error", (error) => {
+        console.error("Audio/video stream error:", error);
+        if (!res.headersSent) {
+          res.status(404).end();
+        } else {
+          res.destroy(error);
+        }
+      });
+      stream.pipe(res);
       return;
     }
 
@@ -273,7 +265,20 @@ export const streamAudioVideo = async (req: Request, res: Response) => {
     res.setHeader("Content-Range", `bytes ${start}-${end}/${fileSize}`);
     res.setHeader("Content-Length", end - start + 1);
 
-    createReadStream(filePath, { start, end }).pipe(res);
+    const stream = await storage.getReadStream(
+      "originals",
+      media.storage_key,
+      { start, end },
+    );
+    stream.on("error", (error) => {
+      console.error("Audio/video range stream error:", error);
+      if (!res.headersSent) {
+        res.status(404).end();
+      } else {
+        res.destroy(error);
+      }
+    });
+    stream.pipe(res);
   } catch (error) {
     console.error("Audio/video streaming error:", error);
     if (!res.headersSent) {
@@ -320,16 +325,8 @@ export const getVideoSceneFrame = async (req: Request, res: Response) => {
       });
     }
 
-    const framePath = isSafePath(videoFrameStorageDir, frameKey);
-    if (!framePath) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid video frame path.",
-      });
-    }
-
-    const fileStat = await fs.stat(framePath).catch(() => null);
-    if (!fileStat?.isFile()) {
+    const storage = getMediaStorage();
+    if (!(await storage.fileExists("video-frames", frameKey))) {
       return res.status(404).json({
         success: false,
         message: "Video scene frame file not found.",
@@ -338,7 +335,17 @@ export const getVideoSceneFrame = async (req: Request, res: Response) => {
 
     res.setHeader("Cache-Control", "private, no-store");
     res.type("image/jpeg");
-    return res.sendFile(framePath);
+
+    const stream = await storage.getReadStream("video-frames", frameKey);
+    stream.on("error", (error) => {
+      console.error("Video scene frame stream error:", error);
+      if (!res.headersSent) {
+        res.status(404).end();
+      } else {
+        res.destroy(error);
+      }
+    });
+    return stream.pipe(res);
   } catch (error) {
     console.error("Video scene frame error:", error);
     return res.status(500).json({

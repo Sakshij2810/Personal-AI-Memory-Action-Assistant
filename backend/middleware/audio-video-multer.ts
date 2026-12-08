@@ -6,9 +6,9 @@ import { spawn } from "node:child_process";
 import type { Request, Response, NextFunction } from "express";
 import multer from "multer";
 
-import { mediaStorageDir } from "../config/media-storage.js";
+import { uploadStagingDir } from "../config/upload-staging.js";
 
-mkdirSync(mediaStorageDir, { recursive: true });
+mkdirSync(uploadStagingDir, { recursive: true });
 
 export const AUDIO_LIMITS = {
   fileSize: 500 * 1024 * 1024,
@@ -53,7 +53,7 @@ const mimeExtensions: Record<string, string> = {
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, mediaStorageDir);
+    cb(null, uploadStagingDir);
   },
 
   filename: (_req, file, cb) => {

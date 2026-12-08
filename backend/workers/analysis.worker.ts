@@ -1,12 +1,10 @@
 // backend/workers/analysis.worker.ts
 
 import { Worker } from "bullmq";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
-import { mediaStorageDir } from "../config/media-storage.js";
 import { env } from "../lib/env.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import pool from "../config/db.js";
 
 import type { AnalyzeImageJobData } from "../queues/analysis.queue.js";
@@ -67,28 +65,17 @@ export const analysisWorker = new Worker<AnalyzeImageJobData>(
       };
     }
 
-    // 3. Resolve and validate the original image path.
-    const imagePath = path.resolve(mediaStorageDir, storage_key);
-    const relativePath = path.relative(mediaStorageDir, imagePath);
-
-    const isSafePath =
-      relativePath !== "" &&
-      relativePath !== ".." &&
-      !relativePath.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relativePath);
-
-    if (!isSafePath) {
-      throw new Error("Invalid image storage path.");
-    }
-
-    // 4. Create or reuse the analysis record.
+    // 3. Create or reuse the analysis record.
     await createAnalysisRecord(mediaId, "gemini", env.GEMINI_MODEL);
 
     // 5. Mark this analysis attempt as processing.
     await updateAnalysisStatus(mediaId, "processing");
 
-    // 6. Read the original image into a Buffer.
-    const imageBuffer = await readFile(imagePath);
+    // 6. Read the original image through the configured storage provider.
+    const imageBuffer = await getMediaStorage().getFile(
+      "originals",
+      storage_key,
+    );
 
     // 7. Ask the AI service to analyse the image.
     const analysis = await aiService.analyzeImage({

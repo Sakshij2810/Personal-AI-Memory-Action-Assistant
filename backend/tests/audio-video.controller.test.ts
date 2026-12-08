@@ -11,13 +11,14 @@ import request from "supertest";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 
 import app from "../app.js";
 import pool from "../config/db.js";
 import redis from "../shared/redis/redis.js";
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
 import { env } from "../lib/env.js";
-import { mediaStorageDir, videoFrameStorageDir } from "../config/media-storage.js";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 
 describe("Audio/video library and playback integration", () => {
   let userId: string;
@@ -81,6 +82,29 @@ describe("Audio/video library and playback integration", () => {
     return result.rows[0].id as string;
   };
 
+  const putStorageFixture = async (
+    area: "originals" | "video-frames",
+    key: string,
+    content: Buffer | string,
+  ) => {
+    const temporaryDirectory = await fs.mkdtemp(
+      path.join(os.tmpdir(), "memosphere-audio-video-test-"),
+    );
+    const sourcePath = path.join(temporaryDirectory, "fixture");
+
+    try {
+      await fs.writeFile(sourcePath, content);
+      await getMediaStorage().putFile({
+        area,
+        key,
+        sourcePath,
+        contentType: area === "originals" ? "audio/wav" : "image/jpeg",
+      });
+    } finally {
+      await fs.rm(temporaryDirectory, { recursive: true, force: true });
+    }
+  };
+
   beforeAll(async () => {
     const db = await pool.query("SELECT current_database() AS name");
 
@@ -98,8 +122,6 @@ describe("Audio/video library and playback integration", () => {
 
     await redis.ping();
     await bullmqRedis.ping();
-    await fs.mkdir(mediaStorageDir, { recursive: true });
-    await fs.mkdir(videoFrameStorageDir, { recursive: true });
   });
 
   beforeEach(async () => {
@@ -114,11 +136,11 @@ describe("Audio/video library and playback integration", () => {
 
   afterEach(async () => {
     for (const key of createdStorageKeys.splice(0)) {
-      await fs.rm(path.join(mediaStorageDir, key), { force: true });
+      await getMediaStorage().deleteFile("originals", key);
     }
 
     for (const key of createdFrameKeys.splice(0)) {
-      await fs.rm(path.join(videoFrameStorageDir, key), { force: true });
+      await getMediaStorage().deleteFile("video-frames", key);
     }
 
     await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [
@@ -229,12 +251,14 @@ describe("Audio/video library and playback integration", () => {
     const storageKey = `${crypto.randomUUID()}.wav`;
     const content = Buffer.from("0123456789abcdef");
 
-    await fs.writeFile(path.join(mediaStorageDir, storageKey), content);
+    await putStorageFixture("originals", storageKey, content);
     createdStorageKeys.push(storageKey);
 
     await pool.query(
-      `UPDATE media_files SET storage_key = $1 WHERE id = $2`,
-      [storageKey, mediaId],
+      `UPDATE media_files
+       SET storage_key = $1, file_size = $2
+       WHERE id = $3`,
+      [storageKey, content.length, mediaId],
     );
 
     const full = await request(app)
@@ -265,12 +289,14 @@ describe("Audio/video library and playback integration", () => {
     const mediaId = await createMedia(userId, "audio");
     const storageKey = `${crypto.randomUUID()}.wav`;
 
-    await fs.writeFile(path.join(mediaStorageDir, storageKey), "short");
+    await putStorageFixture("originals", storageKey, "short");
     createdStorageKeys.push(storageKey);
 
     await pool.query(
-      `UPDATE media_files SET storage_key = $1 WHERE id = $2`,
-      [storageKey, mediaId],
+      `UPDATE media_files
+       SET storage_key = $1, file_size = $2
+       WHERE id = $3`,
+      [storageKey, Buffer.byteLength("short"), mediaId],
     );
 
     const response = await request(app)
@@ -296,10 +322,11 @@ describe("Audio/video library and playback integration", () => {
     const mediaId = await createMedia(userId, "video");
     const sceneId = crypto.randomUUID();
     const frameKey = `${mediaId}/frame-test.jpg`;
-    const framePath = path.join(videoFrameStorageDir, frameKey);
-
-    await fs.mkdir(path.dirname(framePath), { recursive: true });
-    await fs.writeFile(framePath, Buffer.from("test-frame"));
+    await putStorageFixture(
+      "video-frames",
+      frameKey,
+      Buffer.from("test-frame"),
+    );
     createdFrameKeys.push(frameKey);
 
     await pool.query(

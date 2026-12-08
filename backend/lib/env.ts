@@ -2,43 +2,99 @@
 
 import { z } from "zod";
 
-const envSchema = z.object({
-  // Server
-  PORT: z.coerce.number().default(3000),
-  NODE_ENV: z
-    .enum(["development", "production", "test", "dev"])
-    .default("development"),
-  FRONTEND_URL: z.string().url(),
-  MEDIA_STORAGE_DIR: z.string().optional(),
-  MEDIA_THUMBNAIL_DIR: z.string().optional(),
+const envSchema = z
+  .object({
+    // Server
+    PORT: z.coerce.number().default(3000),
+    NODE_ENV: z
+      .enum(["development", "production", "test", "dev"])
+      .default("development"),
+    FRONTEND_URL: z.string().url(),
+    MEDIA_STORAGE_DIR: z.string().optional(),
+    MEDIA_THUMBNAIL_DIR: z.string().optional(),
 
-  // Authentication
-  JWT_SECRET: z.string().min(1),
+    // s3
 
-  // Database
-  DATABASE_URL: z.string().min(1),
-  PGSSL: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((value) => value === "true"),
+    MEDIA_STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
+    AWS_REGION: z.string().optional(),
+    AWS_S3_BUCKET: z.string().optional(),
+    AWS_ACCESS_KEY_ID: z.string().optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().optional(),
 
-  // Redis
-  REDIS_URL: z.string().url(),
+    // Firebase Admin credentials
+    FIREBASE_PROJECT_ID: z.string().min(1).optional(),
+    FIREBASE_CLIENT_EMAIL: z.string().email().optional(),
+    FIREBASE_PRIVATE_KEY: z.string().min(1).optional(),
 
-  // AI providers
-  GEMINI_API_KEY: z.string().min(1),
-  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
-  GEMINI_API_NAME: z.string().default("MemoraAI"),
-  GEMINI_API_PROJECT_NAME: z.string().optional(),
-  GEMINI_API_PROJECT_NUMBER: z.string().optional(),
-  VOYAGE_API_KEY: z.string().optional(),
-  COHERE_API_KEY: z.string().optional(),
+    // Authentication
+    JWT_SECRET: z.string().min(1),
 
-  // Python face service
-  FACE_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
+    // Database
+    DATABASE_URL: z.string().min(1),
+    PGSSL: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
 
-  // Python document processing
-  DOCUMENT_PYTHON_PATH: z.string().default(".venv/bin/python"),
-});
+    // Redis
+    REDIS_URL: z.string().url(),
+
+    // AI providers
+    GEMINI_API_KEY: z.string().min(1),
+    GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
+    GEMINI_API_NAME: z.string().default("MemoraAI"),
+    GEMINI_API_PROJECT_NAME: z.string().optional(),
+    GEMINI_API_PROJECT_NUMBER: z.string().optional(),
+    VOYAGE_API_KEY: z.string().optional(),
+    COHERE_API_KEY: z.string().optional(),
+
+    // Python face service
+    FACE_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
+    INTERNAL_SERVICE_TOKEN: z.string().min(1).optional(),
+
+    // Python document processing
+    DOCUMENT_PYTHON_PATH: z.string().default(".venv/bin/python"),
+  })
+  .superRefine((values, context) => {
+    if (
+      values.NODE_ENV === "production" &&
+      (!values.FIREBASE_PROJECT_ID ||
+        !values.FIREBASE_CLIENT_EMAIL ||
+        !values.FIREBASE_PRIVATE_KEY)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["FIREBASE_PROJECT_ID"],
+        message: "Firebase credentials are required in production.",
+      });
+    }
+
+    if (values.NODE_ENV === "production" && !values.INTERNAL_SERVICE_TOKEN) {
+      context.addIssue({
+        code: "custom",
+        path: ["INTERNAL_SERVICE_TOKEN"],
+        message: "INTERNAL_SERVICE_TOKEN is required in production.",
+      });
+    }
+
+    if (values.MEDIA_STORAGE_PROVIDER === "s3") {
+      const requiredS3Fields = [
+        "AWS_REGION",
+        "AWS_S3_BUCKET",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+      ] as const;
+
+      for (const field of requiredS3Fields) {
+        if (!values[field]) {
+          context.addIssue({
+            code: "custom",
+            path: [field],
+            message: `${field} is required when MEDIA_STORAGE_PROVIDER is s3.`,
+          });
+        }
+      }
+    }
+  });
 
 export const env = envSchema.parse(process.env);

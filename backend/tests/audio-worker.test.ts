@@ -17,7 +17,8 @@ import pool from "../config/db.js";
 import redis from "../shared/redis/redis.js";
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
 import { env } from "../lib/env.js";
-import { mediaStorageDir } from "../config/media-storage.js";
+import os from "node:os";
+import { getMediaStorage } from "../services/storage/storage.service.js";
 import { assertTestDatabase } from "./setup/test-db.js";
 
 import audioProcessingQueue from "../queues/audio-processing.queue.js";
@@ -75,7 +76,7 @@ describe("Audio processing worker integration tests", () => {
     await audioProcessingQueue.waitUntilReady();
     await audioWorker.waitUntilReady();
 
-    await fs.mkdir(mediaStorageDir, { recursive: true });
+    
   });
 
   beforeEach(async () => {
@@ -106,9 +107,7 @@ describe("Audio processing worker integration tests", () => {
 
     for (const media of result.rows) {
       if (media.storage_key) {
-        await fs.rm(path.join(mediaStorageDir, media.storage_key), {
-          force: true,
-        });
+        await getMediaStorage().deleteFile("originals", media.storage_key);
       }
     }
 
@@ -140,10 +139,11 @@ describe("Audio processing worker integration tests", () => {
   const createUploadedAudio = async () => {
     const uid = crypto.randomUUID();
     const storageKey = `${uid}.wav`;
-    const audioPath = path.join(mediaStorageDir, storageKey);
+    const audioPath = path.join(os.tmpdir(), storageKey);
 
     // A small placeholder file is sufficient because transcription is mocked.
     await fs.writeFile(audioPath, Buffer.from("test-audio-content"));
+    await getMediaStorage().putFile({ area: "originals", key: storageKey, sourcePath: audioPath, contentType: "audio/wav" });
 
     const media = await pool.query(
       `
@@ -215,10 +215,13 @@ describe("Audio processing worker integration tests", () => {
     await waitForJobState(jobId, "completed");
 
     expect(transcribeAudioWithChunks).toHaveBeenCalledWith(
-      audioPath,
+      expect.any(String),
       "audio/wav",
       10,
     );
+    const transcribedPath = vi.mocked(transcribeAudioWithChunks).mock.calls[0][0];
+    expect(transcribedPath).not.toBe(audioPath);
+    await expect(fs.access(transcribedPath)).resolves.toBeUndefined();
 
     const segments = await pool.query(
       `
