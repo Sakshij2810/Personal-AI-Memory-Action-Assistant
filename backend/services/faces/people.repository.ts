@@ -200,7 +200,7 @@ export const getPeopleForUser = async (
       COUNT(DISTINCT pf.face_id)::int AS face_count,
       COUNT(DISTINCT df.media_file_id)::int AS photo_count,
       (
-        ARRAY_AGG(df.id ORDER BY pf.created_at ASC)
+        ARRAY_AGG(df.id ORDER BY df.created_at ASC)
         FILTER (WHERE df.id IS NOT NULL)
       )[1] AS representative_face_id
     FROM people p
