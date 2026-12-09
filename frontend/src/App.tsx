@@ -19,6 +19,7 @@ import PeopleRecognition from "./views/PeopleRecognition/PeopleRecognition";
 import PersonGallery from "./views/People/PersonGallery";
 import PeopleDirectory from "./views/People/PeopleDirectory";
 import MemoryChat from "./views/MemoryChat/MemoryChat";
+import VoiceDiagnostics from "./views/MemoryChat/VoiceDiagnostics";
 import DocumentIntelligence from "./views/DocumentIntelligence/DocumentIntelligence";
 import MediaLibrary from "./views/MediaLibrary/MediaLibrary";
 import { useTheme } from "./contexts/ThemeContext";
@@ -78,6 +79,7 @@ function App() {
       />
 
       <Routes>
+        <Route path="/voice-diagnostics" element={<VoiceDiagnostics />} />
         {/* Public route */}
         {/* ------------------- Home ------------------- */}
         <Route
