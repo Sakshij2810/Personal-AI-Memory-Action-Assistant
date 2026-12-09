@@ -20,6 +20,15 @@ export default function VoiceDiagnostics() {
     let stream: MediaStream | null = null;
 
     try {
+      if (navigator.mediaDevices?.enumerateDevices) {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter((device) => device.kind === "audioinput");
+        log(`Audio input devices before permission: ${inputs.length}`);
+        inputs.forEach((device, index) =>
+          log(`Input ${index + 1}: ${device.label || "Unnamed device"}`),
+        );
+      }
+
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       log("Microphone access: SUCCESS");
 
