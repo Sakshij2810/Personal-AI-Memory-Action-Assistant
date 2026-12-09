@@ -26,7 +26,7 @@ const LoginModel = ({ onClose }: LoginModelProps) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-md px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div className="relative w-full max-w-sm theme-surface border theme-border rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
         <div className="absolute inset-0 bg-gradient-to-br from-white/[0.06] via-transparent to-transparent pointer-events-none" />
 

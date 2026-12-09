@@ -41,7 +41,7 @@ const Home = () => {
         initial={{ y: -60, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
-        className="fixed top-0 left-0 right-0 z-50 h-[52px] flex items-center justify-between px-5 theme-surface backdrop-blur-xl border-b theme-border"
+        className="fixed top-0 left-0 right-0 z-50 h-[52px] flex items-center justify-between px-5 theme-surface border-b theme-border"
       >
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg theme-accent flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.18)]">
@@ -57,7 +57,7 @@ const Home = () => {
           onClick={() => setShowLogin(true)}
           whileHover={{ scale: 1.04 }}
           whileTap={{ scale: 0.97 }}
-          className="theme-accent backdrop-blur-2xl font-semibold border theme-border rounded-md px-3 py-1.5 text-xs cursor-pointer transition-all hover:theme-border shadow-[0_8px_24px_rgba(0,0,0,0.25)] flex items-center gap-2"
+          className="theme-accent font-semibold border theme-border rounded-md px-3 py-1.5 text-xs cursor-pointer transition-all hover:theme-border shadow-[0_8px_24px_rgba(0,0,0,0.25)] flex items-center gap-2"
         >
           Log In <FaArrowRight />
         </motion.button>
@@ -111,7 +111,7 @@ const Home = () => {
                 boxShadow: "0 0 36px rgba(0,0,0,0.18)",
               }}
               whileTap={{ scale: 0.97 }}
-              className="relative gap-2 overflow-hidden theme-accent backdrop-blur-2xl font-bold px-5 py-2.5 rounded-lg text-xs cursor-pointer border theme-border shadow-[0_8px_32px_rgba(0,0,0,0.2)] transition-all hover:theme-border"
+              className="relative gap-2 overflow-hidden theme-accent font-bold px-5 py-2.5 rounded-lg text-xs cursor-pointer border theme-border shadow-[0_8px_32px_rgba(0,0,0,0.2)] transition-all hover:theme-border"
             >
               <span className="flex items-center justify-center gap-2">
                 Get Started For Free <FaArrowRight />
@@ -167,14 +167,14 @@ const Home = () => {
                 viewport={{ once: true }}
                 transition={{ duration: 0.45, delay: i * 0.08 }}
                 whileHover={{ y: -10, scale: 1.02 }}
-                className="group relative overflow-hidden theme-surface backdrop-blur-2xl border theme-border rounded-2xl p-5 shadow-[0_8px_32px_rgba(0,0,0,0.25)] hover:shadow-[0_16px_48px_rgba(0,0,0,0.4)] hover:theme-border transition-all"
+                className="group relative overflow-hidden theme-surface border theme-border rounded-2xl p-5 shadow-[0_8px_32px_rgba(0,0,0,0.25)] hover:shadow-[0_16px_48px_rgba(0,0,0,0.4)] hover:theme-border transition-all"
               >
                 <div className="absolute inset-0 bg-gradient-to-br from-white/[0.08] via-transparent to-transparent pointer-events-none" />
 
                 <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
                 <div className="relative">
-                  <div className="w-11 h-11 rounded-xl theme-bg-tertiary backdrop-blur-md border theme-border flex items-center justify-center theme-text text-lg mb-4 shadow-inner">
+                  <div className="w-11 h-11 rounded-xl theme-bg-tertiary border theme-border flex items-center justify-center theme-text text-lg mb-4 shadow-inner">
                     {feature.icon}
                   </div>
 

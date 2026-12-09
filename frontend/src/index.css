@@ -1,4 +1,6 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 /* ================================
    MemoSphereAI Global Theme Tokens
@@ -130,52 +132,20 @@ button {
    focus, disabled, file and other variants work.
 ================================ */
 
-@utility theme-bg {
-  background-color: var(--bg-primary);
-}
-
-@utility theme-bg-secondary {
-  background-color: var(--bg-secondary);
-}
-
-@utility theme-bg-tertiary {
-  background-color: var(--bg-tertiary);
-}
-
-@utility theme-surface {
-  background-color: var(--bg-elevated);
-}
-
-@utility theme-text {
-  color: var(--text-primary);
-}
-
-@utility theme-text-secondary {
-  color: var(--text-secondary);
-}
-
-@utility theme-text-muted {
-  color: var(--text-muted);
-}
-
-@utility theme-text-button-black {
-  color: var(--text-button-black);
-}
-
-@utility theme-border {
-  border-color: var(--border-primary);
-}
-
-@utility theme-border-secondary {
-  border-color: var(--border-secondary);
-}
-
-@utility theme-accent {
-  background-color: var(--accent);
-  color: var(--accent-foreground);
-}
-
-/* Use as a standalone class for hover surfaces. */
-.theme-hover:hover {
-  background-color: var(--surface-hover);
+@layer utilities {
+  .theme-bg { background-color: var(--bg-primary); }
+  .theme-bg-secondary { background-color: var(--bg-secondary); }
+  .theme-bg-tertiary { background-color: var(--bg-tertiary); }
+  .theme-surface { background-color: var(--bg-elevated); }
+  .theme-text { color: var(--text-primary); }
+  .theme-text-secondary { color: var(--text-secondary); }
+  .theme-text-muted { color: var(--text-muted); }
+  .theme-text-button-black { color: var(--text-button-black); }
+  .theme-border { border-color: var(--border-primary); }
+  .theme-border-secondary { border-color: var(--border-secondary); }
+  .theme-accent {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .theme-hover:hover { background-color: var(--surface-hover); }
 }

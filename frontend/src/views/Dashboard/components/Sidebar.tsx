@@ -228,7 +228,7 @@ const Sidebar = ({ user }: SidebarProps) => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.13 }}
               onClick={() => navigate(REACT_APP_NAV_ROUTES.billing)}
-              className="group flex cursor-pointer items-center justify-between gap-2.5 rounded-lg border theme-border theme-bg-tertiary theme-text backdrop-blur-2xl px-2.5 py-1.5 mb-2.5 transition-all hover:theme-border shadow-[0_8px_24px_rgba(0,0,0,0.2)]"
+              className="group flex cursor-pointer items-center justify-between gap-2.5 rounded-lg border theme-border theme-bg-tertiary theme-text px-2.5 py-1.5 mb-2.5 transition-all hover:theme-border shadow-[0_8px_24px_rgba(0,0,0,0.2)]"
             >
               <div className="flex items-center gap-1.5">
                 <GiTwoCoins size={15} className="text-yellow-500 shrink-0" />
@@ -312,7 +312,7 @@ const Sidebar = ({ user }: SidebarProps) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 bg-black/30 z-40 md:hidden backdrop-blur-sm"
+            className="fixed inset-0 bg-black/30 z-40 md:hidden"
           />
         )}
       </AnimatePresence>
