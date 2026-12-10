@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FiFileText,
@@ -16,6 +16,7 @@ import {
   fetchDocuments,
   fetchDocumentDetails,
   uploadDocuments,
+  updateManualMediaDescription,
 } from "../../apis/media.api";
 import type { DocumentRecord, DocumentProcessingStatus } from "./types";
 
@@ -33,6 +34,8 @@ function DocumentIntelligence() {
   const [search, setSearch] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [manualDescription, setManualDescription] = useState("");
 
   const documentsQuery = useQuery({
     queryKey: QUERY_KEY,
@@ -55,6 +58,24 @@ function DocumentIntelligence() {
     queryFn: () => fetchDocumentDetails(activeId!),
     enabled: Boolean(activeId),
     retry: false,
+  });
+
+  const activeDocument = detailsQuery.data?.document;
+
+  useEffect(() => {
+    if (activeDocument && activeDocument.id === activeId) {
+      setManualDescription(activeDocument.manual_description ?? "");
+    }
+  }, [activeId, activeDocument?.id, activeDocument?.manual_description]);
+
+  const descriptionMutation = useMutation({
+    mutationFn: (description: string) =>
+      updateManualMediaDescription(activeId!, description),
+    onSuccess: async () => {
+      toast.success("Manual description saved.");
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    },
+    onError: () => toast.error("Could not save the manual description."),
   });
 
   const uploadMutation = useMutation({
@@ -122,33 +143,118 @@ function DocumentIntelligence() {
           </div>
         </header>
 
-        <section className="rounded-2xl border theme-border theme-surface p-5">
-          <h2 className="mb-2 font-medium">Upload documents</h2>
-          <p className="mb-4 text-sm theme-text-secondary">
-            PDF, JPEG, PNG or WEBP · Maximum 20 MB per file · Up to 10 files
-          </p>
-          <input
-            type="file"
-            multiple
-            accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-            onChange={(event) =>
-              setSelectedFiles(Array.from(event.target.files ?? []))
+        <section
+          className="rounded-2xl border theme-border theme-surface p-5 sm:p-6"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            const files = Array.from(event.dataTransfer.files ?? []);
+            const pdfFiles = files.filter(
+              (file) =>
+                file.type === "application/pdf" ||
+                file.name.toLowerCase().endsWith(".pdf"),
+            );
+            if (pdfFiles.length !== files.length) {
+              toast.error("Document Intelligence accepts PDF files only.");
             }
-            className="block w-full text-sm theme-text-secondary file:mr-4 file:rounded-lg file:border-0 file:theme-bg-tertiary file:px-4 file:py-2 file:theme-text hover:file:theme-bg-tertiary"
-          />
-          {selectedFiles.length > 0 && (
-            <p className="mt-2 text-xs theme-text-secondary">
-              {selectedFiles.length} file(s) selected
+            setSelectedFiles(pdfFiles.slice(0, 10));
+          }}
+        >
+          <div className="mb-5">
+            <h2 className="text-lg font-semibold">Upload your memories</h2>
+            <p className="mt-1 text-sm theme-text-secondary">
+              Add PDF documents to extract and search their information.
             </p>
+          </div>
+
+          <div className="rounded-xl border-2 border-dashed theme-border p-6 text-center sm:p-9">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full theme-bg-tertiary">
+              <FiFileText size={22} className="theme-text-secondary" />
+            </div>
+            <p className="font-medium">Drag and drop your PDFs here</p>
+            <p className="mt-1 text-sm theme-text-secondary">
+              or choose documents from your device
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".pdf,application/pdf"
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                const pdfFiles = files.filter(
+                  (file) =>
+                    file.type === "application/pdf" ||
+                    file.name.toLowerCase().endsWith(".pdf"),
+                );
+                if (pdfFiles.length !== files.length) {
+                  toast.error("Document Intelligence accepts PDF files only.");
+                }
+                if (pdfFiles.length > 10) {
+                  toast.error("You can upload up to 10 PDFs at once.");
+                }
+                setSelectedFiles(pdfFiles.slice(0, 10));
+                event.target.value = "";
+              }}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-4 rounded-lg border theme-border px-4 py-2 text-sm font-medium hover:theme-bg-tertiary"
+            >
+              Browse files
+            </button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap justify-between gap-2 text-xs theme-text-secondary">
+            <span>PDF only</span>
+            <span>Maximum 20 MB per file</span>
+            <span>Up to 10 files at once</span>
+          </div>
+
+          {selectedFiles.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {selectedFiles.map((file, index) => (
+                <div
+                  key={`${file.name}-${index}`}
+                  className="flex items-center justify-between gap-3 rounded-xl theme-bg-tertiary p-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <FiFileText className="shrink-0 theme-text-secondary" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{file.name}</p>
+                      <p className="text-xs theme-text-secondary">
+                        {formatSize(file.size)}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedFiles((current) =>
+                        current.filter((_, fileIndex) => fileIndex !== index),
+                      )
+                    }
+                    className="shrink-0 text-sm theme-text-secondary hover:theme-text"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
-          <button
-            onClick={submitUpload}
-            disabled={uploadMutation.isPending || selectedFiles.length === 0}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg theme-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:theme-text-button-black disabled:opacity-100"
-          >
-            <FiUpload />
-            {uploadMutation.isPending ? "Uploading..." : "Upload documents"}
-          </button>
+
+          <div className="mt-5 flex justify-end">
+            <button
+              onClick={submitUpload}
+              disabled={uploadMutation.isPending || selectedFiles.length === 0}
+              className="inline-flex items-center gap-2 rounded-lg theme-accent px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FiUpload />
+              {uploadMutation.isPending ? "Uploading..." : "Upload memories"}
+            </button>
+          </div>
         </section>
 
         <section className="space-y-4">
@@ -195,7 +301,7 @@ function DocumentIntelligence() {
             !documentsQuery.isError &&
             filteredDocuments.length === 0 && (
               <div className="rounded-xl border border-dashed theme-border py-12 text-center theme-text-secondary">
-                No documents found. Upload a PDF or image to get started.
+                No documents found. Upload a PDF to get started.
               </div>
             )}
 
@@ -256,6 +362,49 @@ function DocumentIntelligence() {
                       )}
                       {detailsQuery.data && (
                         <div className="space-y-5">
+                          <section className="space-y-3 rounded-xl border theme-border p-4">
+                            <div>
+                              <h3 className="font-semibold">Manual Description</h3>
+                              <p className="mt-1 text-xs theme-text-secondary">
+                                Add your own context for this PDF. This stays separate from extracted document content.
+                              </p>
+                            </div>
+                            <textarea
+                              value={manualDescription}
+                              onChange={(event) => setManualDescription(event.target.value)}
+                              maxLength={2000}
+                              rows={4}
+                              placeholder="Describe this document, its purpose, people, events, or other context..."
+                              className="w-full rounded-lg border theme-border theme-surface p-3 text-sm outline-none focus:border-[var(--border-strong)]"
+                            />
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <span className="text-xs theme-text-secondary">
+                                {manualDescription.length}/2000 characters
+                              </span>
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  disabled={descriptionMutation.isPending || !manualDescription.trim()}
+                                  onClick={() => {
+                                    setManualDescription("");
+                                    descriptionMutation.mutate("");
+                                  }}
+                                  className="rounded-lg border theme-border px-4 py-2 text-sm font-medium theme-text-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  Clear
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={descriptionMutation.isPending}
+                                  onClick={() => descriptionMutation.mutate(manualDescription)}
+                                  className="rounded-lg theme-button-primary px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  {descriptionMutation.isPending ? "Saving..." : "Save description"}
+                                </button>
+                              </div>
+                            </div>
+                          </section>
+
                           <div>
                             <h3 className="mb-3 font-semibold">
                               Extracted fields

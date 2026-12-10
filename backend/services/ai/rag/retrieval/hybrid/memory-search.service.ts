@@ -50,6 +50,7 @@ export interface HybridMemorySearchResult {
   mimeType: string;
   uploadedAt: Date;
   description: string | null;
+  manualDescription: string | null;
   labels: unknown;
   score: number;
   sources: string[];
@@ -98,6 +99,7 @@ export function reciprocalRankFusion(
       mimeType: string;
       uploadedAt: Date;
       description?: string | null;
+      manualDescription?: string | null;
       content?: string | null;
       labels?: unknown;
       sourceMetadata?: Record<string, unknown>;
@@ -116,6 +118,9 @@ export function reciprocalRankFusion(
         mimeType: item.mimeType,
         uploadedAt: item.uploadedAt,
         description: item.description ?? item.content ?? null,
+        manualDescription:
+          item.manualDescription ??
+          (item.sourceType === "manual_description" ? item.content ?? null : null),
         labels: item.labels ?? null,
         score: 0,
         sources: [],
@@ -129,6 +134,16 @@ export function reciprocalRankFusion(
         result.description = item.description;
       } else if (!result.description && item.content) {
         result.description = item.content;
+      }
+
+      if (item.manualDescription !== undefined && item.manualDescription !== null) {
+        result.manualDescription = item.manualDescription;
+      } else if (
+        source === "semantic" &&
+        item.sourceType === "manual_description" &&
+        item.content
+      ) {
+        result.manualDescription = item.content;
       }
 
       if (item.labels !== undefined && item.labels !== null) {
@@ -301,11 +316,26 @@ export async function hybridMemorySearch(
     minSimilarity: input.minSimilarity,
   });
 
+  const hasMetadataFilters = Boolean(
+    input.fromDate || input.toDate || input.mimeType || input.filename?.trim(),
+  );
+
   const fusedResults = reciprocalRankFusion(
     semanticResults,
     keywordResults,
-    structuredResults,
+    hasMetadataFilters ? structuredResults : [],
   );
 
-  return fusedResults.slice(0, limit);
+  const filteredResults = hasMetadataFilters
+    ? (() => {
+        const matchingMediaIds = new Set(
+          structuredResults.map((result) => result.mediaId),
+        );
+        return fusedResults.filter((result) =>
+          matchingMediaIds.has(result.mediaId),
+        );
+      })()
+    : fusedResults;
+
+  return filteredResults.slice(0, limit);
 }

@@ -97,7 +97,7 @@ const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
       err.message === "Only JPG, JPEG, PNG and WEBP images are allowed.";
 
     const supportedDocumentError =
-      err.message === "Only PDF, JPEG, PNG and WEBP documents are allowed.";
+      err.message === "Only PDF documents are allowed.";
     const supportedAudioVideoError =
       err.message === "Unsupported audio/video format.";
 

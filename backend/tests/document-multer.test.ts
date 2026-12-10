@@ -40,7 +40,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
   if (
     err instanceof Error &&
-    err.message === "Only PDF, JPEG, PNG and WEBP documents are allowed."
+    err.message === "Only PDF documents are allowed."
   ) {
     res.status(400).json({
       success: false,
@@ -87,9 +87,6 @@ describe("Document upload middleware", () => {
   describe("Supported formats", () => {
     it.each([
       ["PDF", "document.pdf", "application/pdf"],
-      ["JPEG", "document.jpg", "image/jpeg"],
-      ["PNG", "document.png", "image/png"],
-      ["WEBP", "document.webp", "image/webp"],
     ])("accepts %s files", async (_format, filename, contentType) => {
       const response = await request(app)
         .post("/upload")
@@ -111,6 +108,23 @@ describe("Document upload middleware", () => {
     });
   });
 
+  it.each([
+    ["JPEG", "document.jpg", "image/jpeg"],
+    ["PNG", "document.png", "image/png"],
+    ["WEBP", "document.webp", "image/webp"],
+  ])("rejects %s images from document uploads", async (_format, filename, contentType) => {
+    const response = await request(app)
+      .post("/upload")
+      .attach("documents", Buffer.from("image content"), {
+        filename,
+        contentType,
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+    expect(response.body.message).toBe("Only PDF documents are allowed.");
+  });
+
   it("rejects unsupported MIME types", async () => {
     const response = await request(app)
       .post("/upload")
@@ -122,7 +136,7 @@ describe("Document upload middleware", () => {
     expect(response.status).toBe(400);
     expect(response.body.success).toBe(false);
     expect(response.body.message).toBe(
-      "Only PDF, JPEG, PNG and WEBP documents are allowed.",
+      "Only PDF documents are allowed.",
     );
   });
 

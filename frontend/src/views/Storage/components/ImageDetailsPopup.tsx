@@ -11,6 +11,10 @@ import {
   FiClock,
 } from "react-icons/fi";
 import axios from "axios";
+import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { updateManualMediaDescription } from "../../../apis/media.api";
 
 import Popup from "../../../components/ui/Popup";
 import {
@@ -32,6 +36,29 @@ const ImageDetailsPopup = ({
   onClose,
 }: ImageDetailsPopupProps) => {
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
+  const queryClient = useQueryClient();
+
+  const [manualDescription, setManualDescription] = useState(
+    image.manual_description ?? "",
+  );
+
+  useEffect(() => {
+    setManualDescription(image.manual_description ?? "");
+  }, [image.id, image.manual_description]);
+
+  const descriptionMutation = useMutation({
+    mutationFn: (description: string) =>
+      updateManualMediaDescription(image.id, description),
+    onSuccess: async () => {
+      toast.success("Manual description saved.");
+      await queryClient.invalidateQueries({
+        queryKey: ["gallery-images"],
+      });
+    },
+    onError: () => {
+      toast.error("Could not save the manual description.");
+    },
+  });
 
   const imageUrl = `${backendUrl}/api/v1/media/${image.id}/file`;
 
@@ -122,6 +149,61 @@ const ImageDetailsPopup = ({
             className="max-h-[55vh] w-full rounded-lg object-contain"
           />
         </div>
+
+        {/* ================================================== */}
+        {/* MANUAL DESCRIPTION */}
+        {/* ================================================== */}
+
+        <section className="space-y-3 rounded-xl border theme-border theme-surface p-5">
+          <div>
+            <h3 className="text-base font-semibold theme-text">
+              Manual Description
+            </h3>
+            <p className="mt-1 text-xs theme-text-secondary">
+              Add your own context about this image. It stays separate from AI-generated analysis.
+            </p>
+          </div>
+
+          <textarea
+            value={manualDescription}
+            onChange={(event) => setManualDescription(event.target.value)}
+            maxLength={2000}
+            rows={4}
+            placeholder="Describe this image, its location, people, event, or other details..."
+            className="w-full rounded-lg border theme-border theme-bg-tertiary p-3 text-sm theme-text outline-none focus:border-[var(--border-strong)]"
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs theme-text-secondary">
+              {manualDescription.length}/2000 characters
+            </span>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={
+                  descriptionMutation.isPending || !manualDescription.trim()
+                }
+                onClick={() => {
+                  setManualDescription("");
+                  descriptionMutation.mutate("");
+                }}
+                className="rounded-lg border theme-border px-4 py-2 text-sm font-medium theme-text-secondary disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Clear
+              </button>
+
+              <button
+                type="button"
+                disabled={descriptionMutation.isPending}
+                onClick={() => descriptionMutation.mutate(manualDescription)}
+                className="rounded-lg theme-button-primary px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {descriptionMutation.isPending ? "Saving..." : "Save description"}
+              </button>
+            </div>
+          </div>
+        </section>
 
         {/* ================================================== */}
         {/* MEDIA PROCESSING STATUS */}

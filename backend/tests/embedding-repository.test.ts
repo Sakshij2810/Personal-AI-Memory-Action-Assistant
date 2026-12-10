@@ -158,6 +158,56 @@ describe("Memory embedding repository integration tests", () => {
     expect(result.rows[0].attempt_count).toBe(1);
   });
 
+  it("rejects a stale manual-description embedding after an edit", async () => {
+    const currentDescription = "The family celebrated Diwali in Beed.";
+
+    await pool.query(
+      `UPDATE media_files SET manual_description = $1 WHERE id = $2`,
+      [currentDescription, mediaId],
+    );
+
+    await saveMemoryEmbedding({
+      userId,
+      mediaId,
+      type: "text",
+      sourceType: "manual_description",
+      content: "An older family description.",
+      embedding: createEmbedding("p"),
+    });
+
+    const result = await pool.query(
+      `SELECT id FROM memory_embeddings
+       WHERE media_file_id = $1 AND source_type = 'manual_description'`,
+      [mediaId],
+    );
+
+    expect(result.rowCount).toBe(0);
+  });
+
+  it("does not recreate a manual-description embedding after the description is cleared", async () => {
+    await pool.query(
+      `UPDATE media_files SET manual_description = NULL WHERE id = $1`,
+      [mediaId],
+    );
+
+    await saveMemoryEmbedding({
+      userId,
+      mediaId,
+      type: "text",
+      sourceType: "manual_description",
+      content: "A description that has since been cleared.",
+      embedding: createEmbedding("q"),
+    });
+
+    const result = await pool.query(
+      `SELECT id FROM memory_embeddings
+       WHERE media_file_id = $1 AND source_type = 'manual_description'`,
+      [mediaId],
+    );
+
+    expect(result.rowCount).toBe(0);
+  });
+
   it("does not update an unchanged completed embedding", async () => {
     const embedding = createEmbedding("e");
 
@@ -342,6 +392,50 @@ describe("Memory embedding repository integration tests", () => {
     expect(results[0].similarity).toBeGreaterThanOrEqual(0.9);
   });
 
+  it("returns the current manual description in semantic search results", async () => {
+    const manualDescription =
+      "Swarajya Nagar family celebration in Beed.";
+
+    await pool.query(
+      `UPDATE media_files SET manual_description = $1 WHERE id = $2`,
+      [manualDescription, mediaId],
+    );
+
+    const values = Array(768).fill(0);
+    values[0] = 1;
+
+    await saveMemoryEmbedding({
+      userId,
+      mediaId,
+      type: "text",
+      sourceType: "manual_description",
+      content: manualDescription,
+      embedding: {
+        ...createEmbedding("p"),
+        values,
+      },
+    });
+
+    const results = await searchMemoriesByVector({
+      userId,
+      embedding: values,
+      limit: 10,
+      minSimilarity: 0.9,
+    });
+
+    const manualResult = results.find(
+      (result) => result.sourceType === "manual_description",
+    );
+
+    expect(manualResult).toMatchObject({
+      mediaId,
+      content: manualDescription,
+      manualDescription,
+      sourceType: "manual_description",
+    });
+    expect(manualResult?.similarity).toBeGreaterThanOrEqual(0.9);
+  });
+
   it("does not return another user's memories", async () => {
     const otherUid = `embedding-other-${crypto.randomUUID()}`;
 
@@ -447,6 +541,49 @@ describe("Memory embedding repository integration tests", () => {
       description: "A family celebrating a birthday indoors.",
     });
     expect(results[0].rank).toBeGreaterThan(0);
+  });
+
+  it("finds media using only its manual description", async () => {
+    const manualDescription =
+      "Swarajya Nagar street celebration with family in Beed.";
+
+    await pool.query(
+      `UPDATE media_files SET manual_description = $1 WHERE id = $2`,
+      [manualDescription, mediaId],
+    );
+
+    const results = await searchMemoriesByKeyword({
+      userId,
+      query: "Swarajya Nagar",
+      limit: 10,
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      mediaId,
+      manualDescription,
+    });
+    expect(results[0].rank).toBeGreaterThan(0);
+  });
+
+  it("returns manual descriptions in structured metadata results", async () => {
+    const manualDescription = "Family Haldi ceremony photos.";
+
+    await pool.query(
+      `UPDATE media_files SET manual_description = $1 WHERE id = $2`,
+      [manualDescription, mediaId],
+    );
+
+    const results = await searchMemoriesByMetadata({
+      userId,
+      filename: "embedding.jpg",
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      mediaId,
+      manualDescription,
+    });
   });
 
   it("finds matching audio transcript text with timestamp evidence", async () => {
@@ -595,6 +732,40 @@ describe("Memory embedding repository integration tests", () => {
 
     expect(results).toHaveLength(1);
     expect(results[0].mediaId).toBe(mediaId);
+  });
+
+  it("matches MIME type prefixes while preserving exact MIME matching", async () => {
+    const pngMedia = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [
+        userId,
+        "swarajya-nagar.png",
+        `${crypto.randomUUID()}.png`,
+        "image/png",
+        1024,
+      ],
+    );
+
+    const prefixResults = await searchMemoriesByMetadata({
+      userId,
+      mimeType: "image/",
+    });
+
+    expect(prefixResults).toHaveLength(2);
+    expect(prefixResults.map((item) => item.mimeType)).toEqual(
+      expect.arrayContaining(["image/jpeg", "image/png"]),
+    );
+
+    const exactResults = await searchMemoriesByMetadata({
+      userId,
+      mimeType: "image/png",
+    });
+
+    expect(exactResults).toHaveLength(1);
+    expect(exactResults[0].mediaId).toBe(pngMedia.rows[0].id);
   });
 
   it("filters memories by filename", async () => {

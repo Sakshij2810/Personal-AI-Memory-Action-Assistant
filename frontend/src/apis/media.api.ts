@@ -67,3 +67,14 @@ export const uploadDocuments = async (
   );
   return data;
 };
+
+// Update or clear the user-provided description for any media type.
+export const updateManualMediaDescription = async (
+  mediaId: string,
+  description: string,
+): Promise<void> => {
+  await api.patch(
+    server_base_endpoints.media.update_manual_description(mediaId),
+    { description },
+  );
+};

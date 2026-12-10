@@ -156,6 +156,34 @@ describe("Semantic memory search service", () => {
     expect(results[1].mediaId).toBe("m2");
   });
 
+  it("preserves manual descriptions through reciprocal rank fusion", () => {
+    const date = new Date("2026-12-01T10:00:00Z");
+    const manualDescription = "Swarajya Nagar family celebration in Beed.";
+
+    const results = reciprocalRankFusion(
+      [
+        {
+          embeddingId: "manual-embedding-1",
+          mediaId: "manual-media-1",
+          filename: "family.jpg",
+          mimeType: "image/jpeg",
+          uploadedAt: date,
+          content: manualDescription,
+          manualDescription,
+          embeddingType: "text",
+          sourceType: "manual_description",
+          sourceMetadata: {},
+          similarity: 0.94,
+        },
+      ],
+      [],
+      [],
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0].manualDescription).toBe(manualDescription);
+  });
+
   it("preserves document page evidence through semantic retrieval and fusion", () => {
     const date = new Date("2026-12-01T10:00:00Z");
 
@@ -310,6 +338,7 @@ describe("Semantic memory search service", () => {
       userId: "user-123",
       query: "birthday",
       limit: 5,
+      mimeType: "image/jpeg",
     });
 
     expect(generateQueryEmbedding).toHaveBeenCalledWith("birthday");
@@ -319,6 +348,65 @@ describe("Semantic memory search service", () => {
 
     expect(results).toHaveLength(1);
     expect(results[0].mediaId).toBe("m1");
+    expect(results[0].sources).toContain("structured");
+  });
+
+  it("does not fuse unfiltered metadata results as relevance evidence", async () => {
+    const date = new Date("2026-12-01T10:00:00Z");
+
+    vi.mocked(generateQueryEmbedding).mockResolvedValue(mockEmbedding);
+    vi.mocked(searchMemoriesByVector).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByKeyword).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByMetadata).mockResolvedValue([
+      {
+        mediaId: "metadata-only",
+        filename: "unrelated.jpg",
+        mimeType: "image/jpeg",
+        uploadedAt: date,
+        description: "An unrelated memory",
+        manualDescription: "User description",
+        labels: [],
+      },
+    ]);
+
+    const results = await hybridMemorySearch({
+      userId: "user-123",
+      query: "birthday",
+    });
+
+    expect(results).toEqual([]);
+    expect(searchMemoriesByMetadata).toHaveBeenCalled();
+  });
+
+  it("uses metadata results when an explicit metadata filter is supplied", async () => {
+    const date = new Date("2026-12-01T10:00:00Z");
+
+    vi.mocked(generateQueryEmbedding).mockResolvedValue(mockEmbedding);
+    vi.mocked(searchMemoriesByVector).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByKeyword).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByMetadata).mockResolvedValue([
+      {
+        mediaId: "filtered-media",
+        filename: "birthday.jpg",
+        mimeType: "image/jpeg",
+        uploadedAt: date,
+        description: "Birthday celebration",
+        manualDescription: "A family birthday",
+        labels: [],
+      },
+    ]);
+
+    const results = await hybridMemorySearch({
+      userId: "user-123",
+      query: "birthday",
+      mimeType: "image/jpeg",
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      mediaId: "filtered-media",
+      manualDescription: "A family birthday",
+    });
     expect(results[0].sources).toContain("structured");
   });
 

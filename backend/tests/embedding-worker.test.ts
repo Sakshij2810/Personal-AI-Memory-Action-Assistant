@@ -191,6 +191,39 @@ describe("Memory embedding worker integration tests", () => {
     return { mediaId, imagePath };
   };
 
+  const setManualDescription = async (
+    mediaId: string,
+    description: string,
+  ) => {
+    await pool.query(
+      `UPDATE media_files
+       SET manual_description = $1
+       WHERE id = $2 AND user_id = $3`,
+      [description, mediaId, userId],
+    );
+  };
+
+  const createManualDescriptionPdf = async () => {
+    const uid = crypto.randomUUID();
+
+    const media = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size, manual_description)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id`,
+      [
+        userId,
+        "family-notes.pdf",
+        `${uid}.pdf`,
+        "application/pdf",
+        1024,
+        "Notes from our family gathering in Beed.",
+      ],
+    );
+
+    return media.rows[0].id as string;
+  };
+
   const createCompletedAudio = async () => {
     const uid = crypto.randomUUID();
     const media = await pool.query(
@@ -406,6 +439,141 @@ describe("Memory embedding worker integration tests", () => {
       startSeconds: 10,
       endSeconds: 20,
       frameStorageKey: `${mediaId}/frame-001.jpg`,
+    });
+  });
+
+  it("embeds manual descriptions for images independently of AI descriptions", async () => {
+    const { mediaId } = await createAnalyzedMedia();
+    const manualDescription = "My family celebrating Diwali in Beed.";
+
+    await setManualDescription(mediaId, manualDescription);
+    await enqueueJob(mediaId);
+    await waitForCompletion(`embedding-${mediaId}`);
+
+    expect(generateTextEmbedding).toHaveBeenCalledWith(manualDescription);
+
+    const result = await pool.query(
+      `SELECT source_type, content, status, dimensions
+       FROM memory_embeddings
+       WHERE media_file_id = $1 AND source_type = 'manual_description'`,
+      [mediaId],
+    );
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      source_type: "manual_description",
+      content: manualDescription,
+      status: "completed",
+      dimensions: 768,
+    });
+  });
+
+  it("embeds manual descriptions alongside audio transcripts", async () => {
+    const mediaId = await createCompletedAudio();
+    const manualDescription = "A recording of our family trip to Pune.";
+
+    await setManualDescription(mediaId, manualDescription);
+    await enqueueJob(mediaId);
+    await waitForCompletion(`embedding-${mediaId}`);
+
+    expect(generateTextEmbedding).toHaveBeenCalledWith(manualDescription);
+    expect(generateTextEmbedding).toHaveBeenCalledTimes(3);
+
+    const result = await pool.query(
+      `SELECT source_type, content, status
+       FROM memory_embeddings
+       WHERE media_file_id = $1
+       ORDER BY source_type, chunk_index`,
+      [mediaId],
+    );
+
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source_type: "manual_description",
+          content: manualDescription,
+          status: "completed",
+        }),
+        expect.objectContaining({
+          source_type: "audio_transcript",
+          content: "We arrived at the station.",
+        }),
+        expect.objectContaining({
+          source_type: "audio_transcript",
+          content: "The train was running late.",
+        }),
+      ]),
+    );
+  });
+
+  it("embeds manual descriptions alongside video scenes", async () => {
+    const mediaId = await createCompletedVideo();
+    const manualDescription = "A family vacation video recorded in Mahabaleshwar.";
+
+    await setManualDescription(mediaId, manualDescription);
+    await enqueueJob(mediaId);
+    await waitForCompletion(`embedding-${mediaId}`);
+
+    expect(generateTextEmbedding).toHaveBeenCalledWith(manualDescription);
+    expect(generateTextEmbedding).toHaveBeenCalledTimes(3);
+
+    const result = await pool.query(
+      `SELECT source_type, content, status
+       FROM memory_embeddings
+       WHERE media_file_id = $1
+       ORDER BY source_type, chunk_index`,
+      [mediaId],
+    );
+
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source_type: "manual_description",
+          content: manualDescription,
+          status: "completed",
+        }),
+        expect.objectContaining({
+          source_type: "video_scene",
+          content: "A person walks into a kitchen.",
+        }),
+        expect.objectContaining({
+          source_type: "video_scene",
+          content: "The person prepares a cup of tea.",
+        }),
+      ]),
+    );
+  });
+
+  it("embeds manual descriptions for PDFs without AI analysis", async () => {
+    const mediaId = await createManualDescriptionPdf();
+    const manualDescription = "Notes from our family gathering in Beed.";
+
+    await enqueueJob(mediaId);
+    await waitForCompletion(`embedding-${mediaId}`);
+
+    expect(generateTextEmbedding).toHaveBeenCalledExactlyOnceWith(
+      manualDescription,
+    );
+    expect(generateImageEmbedding).not.toHaveBeenCalled();
+
+    const result = await pool.query(
+      `SELECT source_type, content, status, dimensions, source_metadata
+       FROM memory_embeddings
+       WHERE media_file_id = $1`,
+      [mediaId],
+    );
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      source_type: "manual_description",
+      content: manualDescription,
+      status: "completed",
+      dimensions: 768,
+      source_metadata: {
+        source: "media_files.manual_description",
+      },
     });
   });
 

@@ -2,15 +2,15 @@
 
 **Repository:** [Personal-AI-Memory-Action-Assistant](https://github.com/Sakshij2810/Personal-AI-Memory-Action-Assistant)  
 **Product:** MemoSphereAI  
-**Roadmap purpose:** Build a production-oriented, privacy-first, multimodal personal AI memory and action assistant while developing practical experience in modern AI engineering.
+**Roadmap purpose:** Build, deploy and operate a privacy-first, multimodal personal AI memory and action assistant while developing practical experience in modern AI engineering.
 
 ---
 
 # 1. Product Vision
 
-MemoSphereAI is a personal AI assistant that helps users understand, organize, search and interact with information stored across their photographs, screenshots, documents, videos and audio recordings.
+MemoSphereAI is a privacy-first personal AI assistant that helps users understand, organize, search and interact with information stored across photographs, screenshots, documents, videos and audio recordings.
 
-The application should connect files with people, events, dates, places and useful facts. Users should be able to ask questions in natural language, retrieve relevant memories, understand the evidence behind answers and eventually perform approved actions through conversational or voice interfaces.
+The application connects files with people, dates, places, events and useful facts. Users can ask questions in natural language, retrieve relevant memories, understand the evidence behind answers and interact with their personal information through conversational and voice interfaces.
 
 The long-term goal is to build a unified personal memory system rather than a collection of disconnected AI features.
 
@@ -19,28 +19,29 @@ The long-term goal is to build a unified personal memory system rather than a co
 1. **Privacy first:** Every user's files, embeddings, extracted information and conversations must remain isolated.
 2. **User-controlled identity:** AI may suggest similar faces, but users must confirm identities and relationships.
 3. **Evidence-based answers:** The assistant must ground its answers in retrieved records and original media.
-4. **Honest uncertainty:** If information is missing or evidence is insufficient, the assistant must say so instead of inventing facts.
-5. **Traceable information:** Extracted facts should retain references to their original files, document pages or media timestamps.
+4. **Honest uncertainty:** If information is missing or evidence is insufficient, the assistant must say so rather than invent facts.
+5. **Traceable information:** Extracted facts must retain references to their original files, document pages or media timestamps.
 6. **Human approval:** Important actions such as deleting, moving, exporting or sharing information must require explicit confirmation.
 7. **Modular architecture:** AI models, retrieval systems, tools and workflows should have clear responsibilities and replaceable integrations.
-8. **Production-minded engineering:** Security, testing, observability, reliability and evaluation must be part of development rather than last-minute additions.
+8. **Production-minded engineering:** Security, testing, observability, reliability and evaluation must be part of development.
+9. **Controlled beta access:** Initial access must be limited to a manageable number of users, with clear usage and storage limits.
+10. **Operational visibility:** Administrators must be able to monitor user activity, storage consumption, media processing and application health without exposing private memory content unnecessarily.
 
 ## How to Use This Roadmap
 
-- Complete the current working phases in order unless a dependency requires otherwise.
+- Completed phases represent capabilities already implemented.
+- The current in-progress phase is the immediate development priority.
+- Paused phases remain part of the long-term plan but should not interrupt the current milestone.
 - Each phase should produce a working, testable capability.
-- Implement technologies only where they have a meaningful architectural responsibility.
-- Keep model providers and AI frameworks behind suitable application interfaces.
-- Test with realistic data, including mixed photographs, screenshots, documents and recordings.
-- Maintain database migrations, automated tests and clear implementation checkpoints.
-- Future requirements remain separate until the relevant core capabilities are stable.
-- A phase is complete only when its definition of done has been verified.
+- Maintain database migrations, automated tests and implementation checkpoints.
+- Do not mark a phase complete merely because some related database fields or UI components exist.
+- Verify implementation, authorization, tests and deployment requirements before declaring a milestone complete.
 
 ---
 
-# PART A — COMPLETED FOUNDATION
+# PART A — COMPLETED DEVELOPMENT PHASES
 
-These phases establish the application's core infrastructure, media-processing pipeline, image understanding and people-recognition capabilities.
+These phases establish the application's authentication, media-processing, people-recognition, multimodal intelligence, retrieval and voice capabilities.
 
 # Phase 1 — Project Foundation & Media Upload
 
@@ -48,13 +49,13 @@ These phases establish the application's core infrastructure, media-processing p
 **Level:** Beginner  
 **Primary outcome:** A working application that securely manages uploaded photographs.
 
-## 1. What Was Built
+## What Was Built
 
 Established the frontend and backend foundation, user authentication, media upload, local file storage and gallery functionality.
 
 Users can authenticate, upload photographs, view their media and delete their own files.
 
-## 2. Completed Checkpoints
+## Completed Checkpoints
 
 - [x] Created the frontend using React and TypeScript.
 - [x] Configured Tailwind CSS and the initial application structure.
@@ -69,24 +70,14 @@ Users can authenticate, upload photographs, view their media and delete their ow
 - [x] Implemented media deletion.
 - [x] Enforced ownership checks when accessing and deleting media.
 
-## 3. Technologies Used
+## Technologies Used
 
 React, TypeScript, Tailwind CSS, Node.js, Express, PostgreSQL, Firebase Authentication, Multer and local file storage.
 
-## 4. Skills Gained
-
-- Full-stack application architecture.
-- REST API development.
-- Authentication and authorization.
-- Database design and relational data modelling.
-- File upload handling and validation.
-- Secure media access and ownership enforcement.
-- React component development and frontend-backend integration.
-
-## 5. Definition of Done
+## Definition of Done
 
 - [x] Users can authenticate securely.
-- [x] Users can upload multiple photographs.
+- [x] Users can upload photographs.
 - [x] Original media files are stored and their metadata is saved.
 - [x] The gallery displays uploaded photographs after refreshing.
 - [x] Users can delete their own media.
@@ -102,13 +93,13 @@ React, TypeScript, Tailwind CSS, Node.js, Express, PostgreSQL, Firebase Authenti
 **Level:** Beginner to Intermediate  
 **Primary outcome:** A reliable asynchronous processing pipeline.
 
-## 1. What Was Built
+## What Was Built
 
-Introduced background processing so that expensive operations do not block upload requests.
+Introduced background processing so expensive operations do not block upload requests.
 
 The application can enqueue media-processing jobs, execute them through independent workers, track processing status and retry failed jobs.
 
-## 2. Completed Checkpoints
+## Completed Checkpoints
 
 - [x] Integrated Redis for queue infrastructure.
 - [x] Configured BullMQ for background job processing.
@@ -124,22 +115,11 @@ The application can enqueue media-processing jobs, execute them through independ
 - [x] Implemented periodic recovery checks.
 - [x] Tested processing failures, retries and worker recovery.
 
-## 3. Technologies Used
+## Technologies Used
 
 Node.js, TypeScript, BullMQ, Redis, PostgreSQL, Sharp and background workers.
 
-## 4. Skills Gained
-
-- Asynchronous job processing.
-- Message queues and worker architecture.
-- Redis fundamentals.
-- Job retries and failure handling.
-- Idempotency and recovery concepts.
-- Image processing and thumbnail generation.
-- Separating API responsibilities from background workloads.
-- Building reliable asynchronous workflows.
-
-## 5. Definition of Done
+## Definition of Done
 
 - [x] Upload requests do not wait for image processing to finish.
 - [x] Uploaded images are added to the queue.
@@ -160,44 +140,33 @@ Node.js, TypeScript, BullMQ, Redis, PostgreSQL, Sharp and background workers.
 **Level:** Intermediate  
 **Primary outcome:** AI-generated descriptions and visual metadata for photographs.
 
-## 1. What Was Built
+## What Was Built
 
-Integrated a vision-capable AI model to analyse photographs and generate descriptions and useful visual labels.
+Integrated Gemini-based image analysis to generate descriptions and useful visual labels.
 
-The analysis runs asynchronously and stores its results separately from the original media.
+The analysis runs asynchronously and stores its results separately from original media.
 
-## 2. Completed Checkpoints
+## Completed Checkpoints
 
 - [x] Integrated the Gemini SDK.
 - [x] Created an abstraction for image-analysis operations.
 - [x] Configured the selected Gemini model.
 - [x] Created the `media_analysis` database structure.
 - [x] Implemented an image-analysis background worker.
-- [x] Connected the image-analysis worker to the processing pipeline.
+- [x] Connected the worker to the processing pipeline.
 - [x] Generated descriptions for uploaded photographs.
 - [x] Extracted useful visual labels.
-- [x] Stored analysis results against their original media records.
+- [x] Stored analysis results against original media records.
 - [x] Implemented analysis status tracking.
 - [x] Added polling support to retrieve analysis results.
 - [x] Displayed generated descriptions and labels in the frontend.
 - [x] Handled model failures and unsuccessful analysis jobs.
 
-## 3. Technologies Used
+## Technologies Used
 
 Google Gemini, `@google/genai`, Node.js, TypeScript, BullMQ, Redis, PostgreSQL and React.
 
-## 4. Skills Gained
-
-- Multimodal AI fundamentals.
-- Vision model integration.
-- Prompt design for structured analysis.
-- AI response processing and validation.
-- Asynchronous AI pipelines.
-- Model-provider abstraction.
-- Handling API errors, rate limits and temporary model failures.
-- Storing AI-generated metadata with source references.
-
-## 5. Definition of Done
+## Definition of Done
 
 - [x] Images can be analysed in the background.
 - [x] AI-generated descriptions and labels are saved.
@@ -215,15 +184,15 @@ Google Gemini, `@google/genai`, Node.js, TypeScript, BullMQ, Redis, PostgreSQL a
 **Level:** Intermediate  
 **Primary outcome:** Face detection and numerical representations for face comparison.
 
-## 1. What Was Built
+## What Was Built
 
 Introduced a separate Python face-processing service to detect faces, generate face crops and calculate numerical face embeddings.
 
 These embeddings allow the application to compare faces and suggest which photographs may contain the same person.
 
-Face similarity must never be treated as confirmed identity.
+Face similarity is not treated as confirmed identity.
 
-## 2. Completed Checkpoints
+## Completed Checkpoints
 
 - [x] Created a separate Python FastAPI face-processing service.
 - [x] Configured the Python environment.
@@ -234,29 +203,18 @@ Face similarity must never be treated as confirmed identity.
 - [x] Generated face crops.
 - [x] Generated 128-dimensional face embeddings.
 - [x] Created the database structure for detected faces.
-- [x] Linked detected faces to their original media records.
+- [x] Linked detected faces to original media records.
 - [x] Integrated the face-processing service with the Node.js backend.
 - [x] Configured the `face-processing` BullMQ queue.
 - [x] Implemented background face-processing jobs.
 - [x] Added processing status and error handling.
 - [x] Tested face detection and similarity comparison.
 
-## 3. Technologies Used
+## Technologies Used
 
 Python, FastAPI, OpenCV, YuNet, SFace, PostgreSQL, pgvector, Node.js, TypeScript, BullMQ and Redis.
 
-## 4. Skills Gained
-
-- Computer vision fundamentals.
-- Face detection and face embeddings.
-- Python microservice development.
-- FastAPI and service-to-service communication.
-- Vector representation fundamentals.
-- Similarity calculations and distance metrics.
-- Integrating Python AI services with Node.js applications.
-- Managing AI processing through background workers.
-
-## 5. Definition of Done
+## Definition of Done
 
 - [x] Faces can be detected in photographs.
 - [x] Face crops and bounding boxes can be generated.
@@ -275,7 +233,7 @@ Python, FastAPI, OpenCV, YuNet, SFace, PostgreSQL, pgvector, Node.js, TypeScript
 **Level:** Intermediate to Advanced  
 **Primary outcome:** User-controlled people recognition and identity management.
 
-## 1. What Was Built
+## What Was Built
 
 Introduced face grouping and a people-management workflow.
 
@@ -283,7 +241,7 @@ The application compares face embeddings, creates suggested groups and allows us
 
 The user remains responsible for confirming who a person is and how that person is related to them.
 
-## 2. Completed Checkpoints
+## Completed Checkpoints
 
 - [x] Implemented similarity-based face grouping.
 - [x] Implemented complete-link grouping logic.
@@ -308,27 +266,13 @@ The user remains responsible for confirming who a person is and how that person 
 - [x] Implemented face-crop retrieval.
 - [x] Added face-crop cleanup requirements to media deletion workflows.
 - [x] Added automated backend tests for face and people-management workflows.
-- [x] Verified the test suite with **198 passing test cases** at the Phase 5 completion milestone.
+- [x] Verified the Phase 5 test milestone with 198 passing test cases.
 
-## 3. Technologies Used
+## Technologies Used
 
 Python, FastAPI, OpenCV, YuNet, SFace, PostgreSQL, pgvector, Node.js, Express, TypeScript, BullMQ, Redis, React, TanStack Query and automated testing tools.
 
-## 4. Skills Gained
-
-- Face clustering and similarity-based grouping.
-- Designing user-confirmed AI workflows.
-- Complex relational database modelling.
-- Database constraints, indexes and triggers.
-- Transaction-safe repository operations.
-- Data integrity and consistency.
-- Designing correction, merge and split operations.
-- Secure multi-user data management.
-- Building complex React interfaces.
-- Writing automated backend tests.
-- Handling edge cases in AI-assisted identity workflows.
-
-## 5. Definition of Done
+## Definition of Done
 
 - [x] Similar faces can be grouped.
 - [x] Users can review and confirm identities.
@@ -347,193 +291,86 @@ Python, FastAPI, OpenCV, YuNet, SFace, PostgreSQL, pgvector, Node.js, Express, T
 
 ---
 
-# PART B — CURRENT WORKING ROADMAP
-
-The following phases form the active development sequence. They extend MemoSphereAI from a media-management application into a multimodal, retrieval-augmented and agentic personal memory platform.
-
 # Phase 6 — AI Memory Search, Hybrid Retrieval & RAG
 
-**Status:** Done
+**Status:** Completed  
 **Level:** Advanced  
-**Primary outcome:** A production-oriented multimodal memory retrieval and conversational RAG system.
+**Primary outcome:** A multimodal memory retrieval and conversational RAG system.
 
-## 1. What Are We Building?
+## What Was Built
 
-Build an AI memory assistant that understands natural-language questions and retrieves relevant information from a user's personal media library.
+Developed the memory retrieval and conversational intelligence foundation so users can ask natural-language questions and retrieve relevant information from their personal media.
 
-The assistant must combine structured database queries, keyword search and semantic vector retrieval. It should then use retrieved evidence to generate grounded answers.
+The retrieval architecture combines structured database queries, keyword search and semantic vector retrieval.
 
-For example:
+The system uses retrieved evidence to generate grounded responses.
 
-- "Find pictures of shoes I uploaded last month."
-- "Show me the photos where my father is wearing a blue shirt."
-- "Find the screenshot containing my laptop purchase details."
-- "Show me the pictures related to my recent trip."
+## Completed Capabilities
 
-A search for "shoes" should also be able to find relevant records described as "sneakers", "footwear" or "Nike collection" when the available evidence supports that relationship.
+### Embedding and Knowledge Indexing
 
-## 2. Architecture and Features
+- [x] Defined the searchable memory data model.
+- [x] Designed embedding and indexing tables with source references.
+- [x] Integrated Gemini Embedding 2 for searchable memory representations.
+- [x] Implemented embedding generation and indexing workflows.
+- [x] Implemented text and image embedding support.
+- [x] Stored embedding metadata and source references.
+- [x] Kept face embeddings separate from general-purpose semantic embeddings.
 
-### A. Embedding and Knowledge Indexing
+### Vector Search and Retrieval
 
-- Create a dedicated indexing pipeline for searchable memory information.
-- Generate text embeddings for image descriptions, labels and extracted text.
-- Keep face embeddings separate from general-purpose image and text embeddings.
-- Evaluate a compatible image-text embedding model for visual semantic search.
-- Store embedding model names, versions and dimensions.
-- Link every indexed record to its original media and user.
-- Support re-indexing when an embedding model or extraction pipeline changes.
+- [x] Integrated PostgreSQL with pgvector.
+- [x] Implemented vector storage and indexing.
+- [x] Implemented structured SQL retrieval.
+- [x] Implemented keyword retrieval.
+- [x] Implemented semantic vector retrieval.
+- [x] Implemented hybrid retrieval and result merging.
+- [x] Implemented ranking and reranking logic.
+- [x] Added metadata filtering and source references.
 
-### B. Vector Search with pgvector
+### RAG and Orchestration
 
-- Use PostgreSQL with pgvector as the initial vector storage and retrieval layer.
-- Store searchable embeddings with user ownership and source metadata.
-- Evaluate HNSW and IVFFlat indexes where appropriate.
-- Implement similarity search with configurable top-K results.
-- Support metadata filtering during retrieval.
-- Benchmark retrieval latency and quality.
-- Keep the retrieval layer modular so a dedicated vector database such as Qdrant, Weaviate or Pinecone can be evaluated later if measured requirements justify it.
+- [x] Integrated LangChain where appropriate.
+- [x] Implemented structured query-intent extraction.
+- [x] Built LangGraph retrieval orchestration.
+- [x] Implemented typed application tools and function calling.
+- [x] Built the RAG answer-generation pipeline.
+- [x] Added evidence references and uncertainty handling.
+- [x] Connected retrieval results to original media records.
 
-### C. Hybrid Retrieval
+### Conversational Interface
 
-Implement multiple retrieval methods with clearly defined responsibilities:
+- [x] Built the conversational memory interface.
+- [x] Implemented conversation persistence.
+- [x] Added follow-up question support.
+- [x] Displayed retrieved media and relevant records.
+- [x] Added evidence references and source details.
+- [x] Connected search results to original media.
 
-1. **Structured SQL retrieval:** Exact person, relationship, date, media type and other known metadata filters.
-2. **Keyword retrieval:** PostgreSQL full-text search for exact words and phrases.
-3. **Vector retrieval:** Semantic similarity search over embeddings.
-4. **Hybrid retrieval:** Combine the results of structured, keyword and semantic search.
-5. **Reranking:** Evaluate a reranker to improve the relevance of retrieved results.
+### Security and Testing
 
-### D. RAG Pipeline
+- [x] Implemented authenticated user context for retrieval.
+- [x] Added cross-user data isolation checks.
+- [x] Tested semantic searches with realistic queries.
+- [x] Created retrieval evaluation examples.
 
-- Convert the user's question into a structured search intent.
-- Decide which retrieval methods are appropriate.
-- Retrieve relevant memory records.
-- Merge, deduplicate and rank the evidence.
-- Pass selected evidence to the LLM.
-- Generate answers grounded in retrieved records.
-- Return source media references with the answer.
-- Support insufficient-evidence and clarification responses.
-- Prevent the model from inventing facts that are not supported by retrieved evidence.
+## Technologies Used
 
-### E. Chat Interface
+PostgreSQL, pgvector, PostgreSQL full-text search, Gemini, Gemini Embedding 2, LangChain, LangGraph, Node.js, TypeScript, React, Redis and BullMQ.
 
-- Build the conversational memory interface.
-- Display retrieved photographs and relevant records.
-- Show evidence references and source details.
-- Maintain conversation history.
-- Support follow-up questions.
-- Allow users to open original media from an answer.
+## Definition of Done
 
-## 3. LangChain Integration
-
-Use LangChain where it provides meaningful reusable abstractions:
-
-- LLM and embedding model integrations.
-- Structured output and prompt templates.
-- Retriever interfaces.
-- Vector-store integrations.
-- Document and text-processing components.
-- Model-provider abstraction where useful.
-
-Keep application-specific business logic, authorization and retrieval policies in MemoSphereAI's own services rather than hiding them inside framework abstractions.
-
-## 4. LangGraph Orchestration
-
-Use LangGraph to coordinate the multi-step retrieval and answer-generation workflow.
-
-The initial workflow should support:
-
-1. Receive the user's question.
-2. Validate and classify the request.
-3. Extract structured filters and semantic intent.
-4. Route the request to appropriate retrieval methods.
-5. Execute SQL, keyword and vector retrieval.
-6. Merge and rerank retrieved evidence.
-7. Check whether the evidence is sufficient.
-8. Ask for clarification or generate a grounded answer.
-9. Return evidence references and the final response.
-
-The graph should support conditional branches, retries, state management and future checkpointing.
-
-## 5. Tool / Function Calling
-
-Introduce typed application tools that the assistant can select when appropriate.
-
-Initial tools may include:
-
-- `search_memories`
-- `semantic_search`
-- `search_people`
-- `get_person_gallery`
-- `get_media_details`
-- `search_memory_by_date`
-- `search_document_content` (when Phase 7 is implemented)
-- `get_memory_timeline`
-
-Tools must call existing application services rather than allowing the LLM to execute arbitrary SQL.
-
-The authenticated user context must be injected by the backend. The model must never decide or override the user ID used for authorization.
-
-## 6. Technologies
-
-PostgreSQL, pgvector, PostgreSQL full-text search, an embedding model, Gemini or another selected LLM provider, LangChain, LangGraph, Node.js, TypeScript, React, Redis and BullMQ.
-
-## 7. Implementation Checkpoints
-
-- [x] Define the searchable memory data model.
-- [x] Design embedding and indexing tables with source references.
-- [x] Select and evaluate suitable text and image-text embedding models.
-- [x] Implement the embedding generation pipeline.
-- [x] Implement pgvector storage and indexing.
-- [x] Implement structured SQL retrieval.
-- [x] Implement keyword retrieval.
-- [x] Implement semantic vector retrieval.
-- [x] Implement hybrid retrieval and result merging.
-- [x] Evaluate reranking strategies.
-- [x] Integrate LangChain for appropriate model and retrieval components.
-- [x] Implement structured query-intent extraction.
-- [x] Build the LangGraph retrieval workflow.
-- [x] Implement typed application tools and function calling.
-- [x] Build the RAG answer-generation pipeline.
-- [x] Add evidence references and uncertainty handling.
-- [x] Build the conversational chat interface.
-- [x] Implement conversation persistence and follow-up context.
-- [x] Test semantic searches with realistic and varied user queries.
-- [x] Test cross-user data isolation.
-- [x] Create a small retrieval evaluation dataset.
-
-## 8. Skills to Gain
-
-- Retrieval-Augmented Generation (RAG).
-- Vector databases and pgvector.
-- Text and multimodal embeddings.
-- Semantic search and hybrid retrieval.
-- PostgreSQL full-text search.
-- Similarity metrics and vector indexing.
-- Retrieval evaluation and reranking.
-- LangChain architecture and integrations.
-- LangGraph stateful workflow orchestration.
-- LLM structured output and intent extraction.
-- Tool/function calling.
-- Prompt engineering and evidence-grounded generation.
-- Conversational AI architecture.
-- Multi-tenant retrieval security.
-
-## 9. Definition of Done
-
-- [ ] Users can ask natural-language questions about their memories.
-- [ ] Exact queries can use structured database retrieval.
-- [ ] Semantic queries can use vector retrieval.
-- [ ] Hybrid retrieval combines relevant results.
-- [ ] Retrieved records belong only to the authenticated user.
-- [ ] The assistant generates answers from retrieved evidence.
-- [ ] Answers include references to original media.
-- [ ] The assistant handles missing or uncertain evidence honestly.
-- [ ] LangGraph coordinates the retrieval workflow.
-- [ ] Tool calling invokes validated application services.
-- [ ] Conversation history and follow-up questions work.
-- [ ] Retrieval quality can be measured against an evaluation dataset.
+- [x] Users can ask natural-language questions about their memories.
+- [x] Exact queries can use structured database retrieval.
+- [x] Semantic queries can use vector retrieval.
+- [x] Hybrid retrieval combines relevant results.
+- [x] Retrieved records are scoped to the authenticated user.
+- [x] The assistant generates answers from retrieved evidence.
+- [x] Answers include references to original media.
+- [x] The assistant handles missing or uncertain evidence honestly.
+- [x] LangGraph coordinates the retrieval workflow.
+- [x] Tool calling invokes validated application services.
+- [x] Conversation history and follow-up questions work.
 
 **Deliverable:** A conversational personal memory assistant powered by hybrid retrieval, pgvector, RAG, LangChain, LangGraph and tool calling.
 
@@ -541,222 +378,305 @@ PostgreSQL, pgvector, PostgreSQL full-text search, an embedding model, Gemini or
 
 # Phase 7 — Screenshots, PDFs & Document Intelligence
 
-**Status:** Not Started  
+**Status:** Completed  
 **Level:** Advanced  
 **Primary outcome:** Searchable and structured intelligence extracted from personal documents.
 
-## 1. What Are We Building?
+## What Was Built
 
-Expand the application beyond photographs to support screenshots, PDFs, receipts, tickets, handwritten notes, business cards and other useful documents.
+Extended MemoSphereAI beyond photographs to support screenshots, PDFs, receipts, tickets, notes and other documents.
 
-The system should extract text and structured information, preserve the original source and make the extracted information available to the Phase 6 retrieval system.
+The document pipeline extracts text and useful structured information, preserves the original source and makes extracted content available to the memory retrieval system.
 
-The extraction pipeline must support both digital documents and scanned or image-based documents.
+## Completed Capabilities
 
-## 2. Features and Architecture
+### Document Ingestion
 
-### A. Document Ingestion
+- [x] Defined supported document formats.
+- [x] Implemented document upload validation.
+- [x] Implemented document-specific processing.
+- [x] Configured a 20 MB document upload limit.
+- [x] Configured document processing limits.
+- [x] Added document metadata and processing status.
+- [x] Implemented document-processing APIs and workers.
 
-- Extend media upload validation to support selected document formats.
-- Add document-specific processing jobs.
-- Extract file metadata, page counts and document properties.
-- Handle file-size limits and unsupported formats safely.
+### Text Extraction and OCR
 
-### B. Text Extraction and OCR
+- [x] Implemented PDF text extraction.
+- [x] Implemented OCR for scanned documents and screenshots.
+- [x] Integrated Gemini-based document intelligence.
+- [x] Extracted text from supported document types.
+- [x] Preserved document and page-level source information where available.
+- [x] Handled multi-page documents.
+- [x] Added extraction failure handling.
 
-- Extract embedded text from digital PDFs.
-- Run OCR on scanned documents and screenshots.
-- Evaluate OCR support for handwritten notes.
-- Preserve page numbers and text locations when available.
-- Handle multi-page documents.
-- Store extracted text separately from original files.
+### Structured Information Extraction
 
-### C. Structured Information Extraction
+- [x] Implemented structured information extraction.
+- [x] Extracted useful fields from supported documents.
+- [x] Stored extracted information separately from original files.
+- [x] Retained references to the original document.
 
-Use an LLM where it provides value to extract structured fields such as:
+### Document RAG
 
-- Names and contact information.
-- Dates and booking details.
-- Receipt amounts and currencies.
-- Ticket numbers and confirmation details.
-- Addresses and other relevant information.
+- [x] Implemented document chunking.
+- [x] Generated embeddings for searchable document chunks.
+- [x] Integrated document content into hybrid retrieval.
+- [x] Added document retrieval capabilities to the assistant.
+- [x] Linked document search results to their source documents.
 
-Extracted values must remain reviewable and must retain references to their source page or document.
+### Document Interface
 
-### D. Document Chunking and RAG
+- [x] Implemented the document intelligence interface.
+- [x] Added document upload functionality.
+- [x] Displayed processing and extraction results.
+- [x] Connected document results to the original document.
 
-- Split long documents into meaningful chunks.
-- Preserve document IDs, page numbers and section information.
-- Generate embeddings for searchable document chunks.
-- Index chunks in the existing vector retrieval infrastructure.
-- Retrieve relevant document passages through hybrid search.
-- Return page-level evidence in generated answers.
+## Technologies Used
 
-### E. Document Interface
+Node.js, TypeScript, Gemini, PostgreSQL, pgvector, BullMQ, Redis, PDF extraction libraries, OCR and React.
 
-- Build a document library.
-- Show extracted text and structured fields.
-- Allow users to review and correct extracted information.
-- Link search results to the original document and relevant page.
+## Definition of Done
 
-## 3. Technologies
+- [x] Users can upload supported document formats.
+- [x] Digital PDFs and scanned documents can be processed.
+- [x] OCR extracts useful text.
+- [x] Structured fields can be extracted.
+- [x] Extracted information retains source references.
+- [x] Documents and their contents are searchable.
+- [x] The AI assistant can retrieve document-related evidence.
+- [x] Users can access the original document from relevant results.
 
-Python, FastAPI, PaddleOCR or another evaluated OCR solution, PDF extraction libraries, Gemini or another LLM, LangChain document loaders where useful, PostgreSQL, pgvector, BullMQ and Redis.
-
-## 4. Implementation Checkpoints
-
-- [x] Define supported document formats and upload limits.
-- [x] Extend media validation and ingestion.
-- [x] Create document-processing jobs and workers.
-- [x] Implement PDF text extraction.
-- [x] Implement OCR for screenshots and scanned documents.
-- [x] Evaluate handwritten text extraction.
-- [x] Extract useful structured fields.
-- [x] Store document text with page-level source references.
-- [x] Implement document chunking.
-- [x] Generate embeddings for document chunks.
-- [x] Integrate document chunks into hybrid retrieval.
-- [x] Build the document review interface.
-- [x] Display extracted fields and source pages.
-- [x] Add document search to the assistant's retrieval tools.
-- [x] Test receipts, tickets, screenshots, notes and multi-page PDFs.
-- [x] Test extraction failures and document reprocessing.
-
-## 5. Skills to Gain
-
-- OCR and document intelligence.
-- PDF parsing and text extraction.
-- Structured information extraction.
-- Document chunking strategies.
-- Document-oriented RAG.
-- Source attribution and page-level citations.
-- Background document-processing pipelines.
-- LangChain document loaders and retrievers.
-- Multimodal ingestion architecture.
-- Evaluating extraction accuracy.
-
-## 6. Definition of Done
-
-- [ ] Users can upload supported document formats.
-- [ ] Digital PDFs and scanned documents can be processed.
-- [ ] OCR extracts useful text.
-- [ ] Structured fields can be extracted and reviewed.
-- [ ] Extracted information retains source-page references.
-- [ ] Documents and their contents are searchable.
-- [ ] The AI assistant can answer document-related questions using RAG.
-- [ ] Answers can link to the original document and relevant page.
-
-**Deliverable:** A searchable document intelligence system integrated with the existing personal memory and RAG architecture.
+**Deliverable:** A searchable document intelligence system integrated with the personal memory and RAG architecture.
 
 ---
 
 # Phase 8 — Video & Audio Memory Intelligence
 
-**Status:** Not Started  
+**Status:** Completed  
 **Level:** Advanced  
 **Primary outcome:** Searchable memories extracted from video and audio recordings.
 
-## 1. What Are We Building?
+## What Was Built
 
-Allow users to upload videos and audio recordings and retrieve meaningful information from their contents.
+Implemented video and audio ingestion, media processing, video-frame analysis, speech transcription and timestamp-aware retrieval.
 
-The application should extract video frames, generate descriptions, transcribe audio and preserve timestamps so that every search result can link back to the relevant part of the original recording.
+The system can extract meaningful information from recordings and connect search results to the relevant parts of the original media.
 
-## 2. Features and Architecture
+## Completed Capabilities
 
-### A. Video Processing
+### Video Processing
 
-- Support selected video formats.
-- Extract duration, resolution and technical metadata.
-- Extract representative frames using configurable sampling strategies.
-- Analyse selected frames using a vision model.
-- Generate descriptions and useful labels.
-- Preserve frame timestamps and source references.
+- [x] Defined supported video formats.
+- [x] Implemented video upload validation.
+- [x] Implemented video metadata extraction.
+- [x] Integrated FFmpeg for media processing.
+- [x] Extracted representative video frames.
+- [x] Configured frame extraction at 10-second intervals.
+- [x] Configured a maximum of 30 extracted frames.
+- [x] Generated JPEG frames.
+- [x] Analysed extracted frames using Gemini.
+- [x] Generated scene descriptions.
+- [x] Stored video scene information and timestamps.
 
-### B. Audio Processing
+### Audio Processing
 
-- Support selected audio formats.
-- Convert speech into text using a speech-to-text model.
-- Preserve transcript segments and timestamps.
-- Evaluate speaker diarization where it adds meaningful value.
-- Handle long recordings through chunked processing.
+- [x] Defined supported audio formats.
+- [x] Implemented audio upload validation.
+- [x] Integrated Gemini transcription.
+- [x] Implemented chunked processing for long recordings.
+- [x] Configured 28-minute chunks with overlap.
+- [x] Configured the maximum supported recording duration.
+- [x] Stored transcript segments and timestamps.
+- [x] Implemented transcription error handling.
 
-### C. Unified Multimodal Retrieval
+### Unified Retrieval
 
-- Store video descriptions and frame metadata.
-- Store transcript segments with timestamps.
-- Generate embeddings for transcript text and frame descriptions.
-- Integrate these records into the existing vector retrieval system.
-- Support searches across photographs, documents, videos and audio.
-- Return results that point to the original recording and relevant timestamp.
+- [x] Generated embeddings for transcript segments.
+- [x] Generated embeddings for video scene descriptions.
+- [x] Integrated audio and video information into hybrid retrieval.
+- [x] Connected video and audio retrieval to the assistant.
+- [x] Preserved original media references.
+- [x] Implemented timestamp-aware media navigation.
 
-### D. Media Playback Interface
+### Interface and Reliability
 
-- Display extracted video frames.
-- Show transcripts alongside audio and video.
-- Allow users to open playback at the relevant timestamp.
-- Display processing status and failures.
+- [x] Implemented audio and video upload interfaces.
+- [x] Implemented media processing status handling.
+- [x] Added video streaming support.
+- [x] Implemented timestamp-based navigation.
+- [x] Added failure and retry handling.
+- [x] Tested audio/video processing and deletion workflows.
 
-## 3. Technologies
+## Technologies Used
 
-FFmpeg, Python, FastAPI, Whisper or another evaluated speech-to-text service, Gemini or another vision model, BullMQ, Redis, PostgreSQL, pgvector and LangChain where useful.
+FFmpeg, Gemini, Gemini 3.5 Transcribe, PostgreSQL, pgvector, BullMQ, Redis, Node.js, TypeScript and React.
 
-## 4. Implementation Checkpoints
+## Definition of Done
 
-- [x] Define supported video and audio formats.
-- [x] Define file-size and duration limits.
-- [x] Extend media ingestion and validation.
-- [x] Implement video metadata extraction.
-- [x] Implement audio metadata extraction.
-- [x] Implement video frame extraction using FFmpeg.
-- [x] Analyse selected frames and generate descriptions.
-- [x] Implement speech-to-text transcription.
-- [x] Store timestamped transcript segments.
-- [x] Evaluate speaker diarization.
-- [x] Generate embeddings for searchable segments.
-- [x] Integrate video and audio records into hybrid retrieval.
-- [x] Update AI retrieval tools to support video and audio.
-- [x] Build transcript and playback interfaces.
-- [x] Support timestamp-based navigation.
-- [x] Handle long recordings, retries and processing failures.
-- [x] Test different video and audio recording types.
-
-## 5. Skills to Gain
-
-- Video and audio processing.
-- FFmpeg and media pipelines.
-- Speech-to-text integration.
-- Timestamp-aware transcription.
-- Speaker diarization fundamentals.
-- Video frame extraction.
-- Multimodal AI workflows.
-- Time-aware retrieval and RAG.
-- Background processing of large media.
-- Building unified multimodal search systems.
-
-## 6. Definition of Done
-
-- [ ] Users can upload supported video and audio files.
-- [ ] Video and audio metadata is extracted.
-- [ ] Video keyframes can be analysed.
-- [ ] Audio can be transcribed.
-- [ ] Transcript segments retain timestamps.
-- [ ] Users can navigate to relevant recording timestamps.
-- [ ] Video and audio information is searchable.
-- [ ] The assistant can retrieve evidence from recordings.
-- [ ] Processing is asynchronous and handles failures.
+- [x] Users can upload supported video and audio files.
+- [x] Video and audio metadata is extracted.
+- [x] Video frames can be analysed.
+- [x] Audio can be transcribed.
+- [x] Transcript segments retain timestamps.
+- [x] Users can navigate to relevant recording timestamps.
+- [x] Video and audio information is searchable.
+- [x] The assistant can retrieve evidence from recordings.
+- [x] Processing is asynchronous and handles failures.
 
 **Deliverable:** A searchable video and audio memory system integrated with the unified RAG architecture.
 
 ---
 
-# Phase 9 — MCP Integration & Extensible Agentic Tool Platform
+# Phase 9 — Voice Agent & Conversational Interface
 
-**Status:** Not Started  
+**Status:** Completed  
 **Level:** Advanced  
+**Primary outcome:** A voice-enabled personal memory assistant using the existing AI retrieval and agent architecture.
+
+## What Was Built
+
+Implemented the voice interaction experience using the existing assistant infrastructure.
+
+The voice interface reuses the application's memory and conversation capabilities rather than introducing a separate memory engine.
+
+## Completed Capabilities
+
+- [x] Implemented the voice interaction interface.
+- [x] Implemented the voice assistant visual experience.
+- [x] Integrated the Gemini Live API.
+- [x] Implemented backend voice token generation.
+- [x] Added the voice token API.
+- [x] Connected voice interaction to the existing assistant architecture.
+- [x] Implemented voice connection and error handling.
+- [x] Added voice diagnostics.
+- [x] Integrated the voice diagnostics route.
+- [x] Preserved the existing text-based conversational experience.
+
+## Technologies Used
+
+React, TypeScript, Gemini Live API, Node.js, Express, LangGraph and the existing MemoSphereAI retrieval infrastructure.
+
+## Definition of Done
+
+- [x] Users can interact with the assistant through the voice interface.
+- [x] The application can establish the configured real-time voice connection.
+- [x] Voice authentication tokens are generated by the backend.
+- [x] Voice failures can be diagnosed.
+- [x] The existing memory and assistant architecture remains the foundation.
+
+**Deliverable:** A voice-enabled interface for interacting with MemoSphereAI.
+
+---
+
+# PART B — CURRENT DEVELOPMENT PRIORITY
+
+# Phase 10 — Beta Launch, S3 Storage & Admin Dashboard
+
+**Status:** In Progress  
+**Level:** Advanced  
+**Primary outcome:** Prepare MemoSphereAI for a controlled 100-user beta with durable media storage, per-user usage limits and administrator management.
+
+## What We Are Building
+
+Preparing MemoSphereAI for its first beta release, supporting up to 100 registered users.
+
+This phase focuses on completing S3 storage integration, enforcing per-user upload and storage quotas, introducing beta access management and building a protected administrator dashboard.
+
+Detailed implementation requirements, configurations and acceptance criteria are maintained separately in `BETA_LAUNCH_PLAN.md`.
+
+## Key Capabilities
+
+### Beta Access Management
+
+- [ ] Enforce a maximum of 100 registered beta users.
+- [ ] Prevent new registrations when beta capacity is reached.
+- [ ] Preserve login access for existing users.
+- [ ] Implement beta-full messaging and access requests.
+- [ ] Add administrator-controlled account management.
+
+### S3 Storage Integration
+
+- [x] Implemented local and S3 storage adapters.
+- [x] Added storage provider configuration.
+- [x] Implemented multipart uploads and presigned URLs.
+- [ ] Complete S3 integration across all media operations.
+- [ ] Verify storage and retrieval of originals, thumbnails, face crops and video frames.
+- [ ] Complete deletion, cleanup and storage migration verification.
+
+### User Quotas and Usage Tracking
+
+- [ ] Enforce per-user media upload limits.
+- [ ] Implement a 1,024 MB storage quota per user.
+- [ ] Count original and generated media toward storage usage.
+- [ ] Track media counts and storage consumption in PostgreSQL.
+- [ ] Implement concurrency-safe quota enforcement.
+- [ ] Display upload limits and remaining storage in the frontend.
+
+### Administrator Dashboard
+
+- [ ] Build a protected `/admin` dashboard.
+- [ ] Display beta registration and account statistics.
+- [ ] Implement user search and account management.
+- [ ] Display per-user media counts and storage consumption.
+- [ ] Display storage analytics and processing activity.
+- [ ] Add administrator action auditing.
+- [ ] Provide operational and AWS storage-cost visibility where available.
+
+### Beta Reliability and Security
+
+- [ ] Enforce backend authorization and tenant isolation.
+- [ ] Add upload and registration rate limits.
+- [ ] Implement storage usage reconciliation.
+- [ ] Handle failed uploads and abandoned storage operations.
+- [ ] Add storage quota warnings and emergency upload controls.
+- [ ] Complete beta end-to-end and concurrency testing.
+
+## Initial Beta Limits
+
+| Resource               | Limit per user |
+| ---------------------- | -------------: |
+| Registered beta users  |            100 |
+| Images                 |            100 |
+| Audio files            |             10 |
+| Videos                 |              5 |
+| Documents / PDFs       |             10 |
+| Total storage          |       1,024 MB |
+| Maximum image size     |          10 MB |
+| Maximum video size     |         100 MB |
+| Maximum document size  |          20 MB |
+| Maximum audio duration |     60 minutes |
+
+Audio file-size limits will be finalized separately.
+
+## Technologies Used
+
+AWS S3, AWS SDK, PostgreSQL, Redis, BullMQ, Node.js, Express, TypeScript and React.
+
+## Definition of Done
+
+- [ ] The 100-user beta registration limit is enforced.
+- [ ] S3 storage works across all supported media categories.
+- [ ] Per-user upload and storage quotas are enforced by the backend.
+- [ ] Storage usage is accurately tracked and reconciled.
+- [ ] Users can view their upload and storage usage.
+- [ ] Administrators can securely manage beta users.
+- [ ] The admin dashboard provides storage and processing analytics.
+- [ ] Security, reliability and beta end-to-end tests pass.
+
+## **Deliverable:** A controlled 100-user MemoSphereAI beta with durable S3 storage, enforced user quotas and a protected administrator dashboard.
+
+# PART C — PAUSED DEVELOPMENT PHASES
+
+These phases remain part of the long-term product roadmap. They are paused while the beta access, storage, administration and deployment work is completed.
+
+# Phase 11 — MCP Integration & Extensible Agentic Tool Platform
+
+**Status:** Paused  
+**Priority:** Future development  
 **Primary outcome:** A secure, interoperable tool platform that allows external AI clients to interact with MemoSphereAI.
 
-## 1. What Are We Building?
+## Objective
 
 Expose selected MemoSphereAI capabilities through the Model Context Protocol (MCP).
 
@@ -764,21 +684,17 @@ MCP provides a standard way for compatible AI clients to discover and use tools 
 
 The internal assistant will continue to use its application services and tool-calling workflow. The MCP server will provide a separate interoperability layer over those same services.
 
-MCP must not become a replacement for the application's authorization, retrieval or business logic.
+MCP must not replace the application's authorization, retrieval or business logic.
 
-## 2. MCP Architecture
+## Planned Architecture
 
-Create a separate MCP server or adapter that calls the existing application services.
-
-The architecture should follow this separation:
-
-1. The application service owns business logic and data access.
+1. Application services own business logic and data access.
 2. The internal agent uses validated application tools.
 3. The MCP adapter exposes selected capabilities through the MCP protocol.
 4. External AI clients can discover and invoke permitted MCP tools.
 5. Every operation is authenticated, authorized and audited.
 
-## 3. Initial MCP Tools and Resources
+## Planned MCP Tools
 
 ### Read-Only Tools
 
@@ -798,9 +714,9 @@ Expose suitable user-authorized memory information and metadata through MCP reso
 
 Potential operations include creating collections, exporting selected memories or organizing media.
 
-Destructive or sensitive operations must require explicit approval and must never execute solely because an external model requested them.
+Destructive or sensitive operations must require explicit approval.
 
-## 4. Security Requirements
+## Security Requirements
 
 - Authenticate MCP clients.
 - Enforce per-user authorization.
@@ -812,11 +728,11 @@ Destructive or sensitive operations must require explicit approval and must neve
 - Use explicit permission boundaries for external clients.
 - Require confirmation for important actions.
 
-## 5. Technologies
+## Technologies
 
 Model Context Protocol SDK, Node.js, TypeScript, Express or a suitable MCP transport adapter, existing application services and authentication infrastructure.
 
-## 6. Implementation Checkpoints
+## Implementation Checkpoints
 
 - [ ] Study MCP architecture, tools, resources and prompts.
 - [ ] Define the MCP server boundary.
@@ -825,259 +741,110 @@ Model Context Protocol SDK, Node.js, TypeScript, Express or a suitable MCP trans
 - [ ] Implement person and media retrieval tools.
 - [ ] Implement document retrieval tools.
 - [ ] Connect MCP tools to existing application services.
-- [ ] Configure an appropriate development transport.
-- [ ] Evaluate a suitable authenticated remote transport for deployment.
+- [ ] Configure a suitable development transport.
+- [ ] Evaluate authenticated remote transport for deployment.
 - [ ] Test MCP tool discovery and invocation.
 - [ ] Implement authentication and authorization.
 - [ ] Add validation, rate limiting and audit logging.
 - [ ] Test access isolation between users.
 - [ ] Connect a compatible external AI client.
-- [ ] Document the exposed tools and their permissions.
-- [ ] Evaluate future approval-based action tools.
+- [ ] Document exposed tools and permissions.
+- [ ] Evaluate approval-based action tools.
 
-## 7. Skills to Gain
-
-- Model Context Protocol (MCP).
-- MCP server development.
-- Tool and resource design.
-- AI interoperability.
-- Secure tool exposure.
-- Authentication and authorization for external AI clients.
-- API and service abstraction.
-- Agent-tool integration.
-- Protocol-based system integration.
-- Auditing and permission management.
-
-## 8. Definition of Done
+## Definition of Done
 
 - [ ] MemoSphereAI exposes selected capabilities through an MCP server.
 - [ ] Compatible external clients can discover and invoke permitted tools.
 - [ ] MCP tools reuse existing application services.
 - [ ] Every operation enforces authenticated user ownership.
 - [ ] Tool arguments are validated.
-- [ ] Sensitive operations are protected by explicit approval.
+- [ ] Sensitive operations require explicit approval.
 - [ ] Tool usage can be audited.
-- [ ] MCP integration does not bypass the application's security boundaries.
+- [ ] MCP does not bypass application security boundaries.
 
 **Deliverable:** A secure MCP integration that makes MemoSphereAI's personal memory capabilities available to compatible AI clients.
 
 ---
 
-# Phase 10 — Voice Agent & Conversational Interface
+# Phase 12 — Production Readiness, AI Evaluation, Security & Deployment
 
-**Status:** Not Started  
-**Level:** Advanced  
-**Primary outcome:** A voice-enabled personal memory assistant using the existing AI retrieval and agent architecture.
-
-## 1. What Are We Building?
-
-Allow users to interact with MemoSphereAI through natural speech instead of typing.
-
-The voice assistant should reuse the existing retrieval, RAG, LangGraph and tool-calling infrastructure. It must not introduce a separate memory engine.
-
-For example, a user should be able to ask:
-
-"Find the video where I discussed my project last week."
-
-The system should transcribe the request, retrieve relevant memories, generate an answer and speak the response.
-
-## 2. Features and Architecture
-
-### A. Voice Input
-
-- Capture audio from the user's microphone.
-- Convert speech into text.
-- Display recognized text for correction.
-- Handle transcription errors and unclear requests.
-
-### B. Voice-to-Agent Integration
-
-- Send the recognized request to the existing LangGraph workflow.
-- Reuse structured intent extraction and retrieval.
-- Allow the agent to select permitted tools.
-- Preserve conversation context across voice interactions.
-
-### C. Spoken Responses
-
-- Convert generated responses into speech.
-- Support audio playback and streaming where appropriate.
-- Allow users to stop playback.
-- Handle interruptions and cancellation.
-- Preserve the textual answer alongside spoken output.
-
-### D. Safe Actions
-
-- Require explicit user confirmation for important actions.
-- Make pending actions visible.
-- Allow users to cancel before execution.
-- Keep voice and text interfaces consistent in authorization behaviour.
-
-## 3. Technologies
-
-Speech-to-text provider, Whisper or another evaluated transcription service, text-to-speech provider, browser audio APIs or a suitable real-time voice SDK, LangGraph, existing tool-calling services and React.
-
-## 4. Implementation Checkpoints
-
-- [ ] Define the voice interaction architecture.
-- [ ] Select speech-to-text and text-to-speech providers.
-- [ ] Build the microphone interface.
-- [ ] Implement audio capture.
-- [ ] Convert speech into text.
-- [ ] Display recognized text for correction.
-- [ ] Connect voice input to the existing agent workflow.
-- [ ] Generate spoken responses.
-- [ ] Implement audio streaming where appropriate.
-- [ ] Add stop, cancel and interruption handling.
-- [ ] Preserve conversation context.
-- [ ] Implement confirmation for sensitive actions.
-- [ ] Test different accents, noisy environments and transcription errors.
-- [ ] Measure response latency and voice interaction quality.
-
-## 5. Skills to Gain
-
-- Voice agent architecture.
-- Speech-to-text and text-to-speech.
-- Audio capture and streaming.
-- Conversational state management.
-- Real-time interaction design.
-- Voice-to-tool orchestration.
-- Interruption and cancellation handling.
-- Latency optimization.
-- Human approval in agentic workflows.
-
-## 6. Definition of Done
-
-- [ ] Users can ask questions through voice.
-- [ ] Speech is transcribed correctly for supported cases.
-- [ ] The existing agent and retrieval system processes voice requests.
-- [ ] Answers can be spoken aloud.
-- [ ] Users can stop or cancel playback.
-- [ ] Conversation context is preserved.
-- [ ] Important actions require explicit confirmation.
-
-**Deliverable:** A voice-enabled personal AI assistant powered by the same RAG and agent infrastructure as the chat interface.
-
----
-
-# Phase 11 — AI Evaluation, Security, Reliability & Production Deployment
-
-**Status:** Not Started  
-**Level:** Advanced  
+**Status:** Paused  
+**Priority:** After the current beta implementation  
 **Primary outcome:** A measurable, secure and production-ready application.
 
-## 1. What Are We Building?
+## Objective
 
-Prepare MemoSphereAI for real users and production workloads.
+Complete the operational and production-readiness requirements needed to move beyond a controlled beta.
 
 This phase focuses on the reliability of the complete application, including authentication, storage, background workers, AI workflows, retrieval quality, tool permissions, observability and deployment.
 
-Production readiness must include measurable AI quality rather than relying only on successful API responses.
+Some deployment and storage work is already being addressed in Phase 10. This phase covers the remaining production-readiness work and final verification.
 
-## 2. AI Evaluation and Observability
+## AI Evaluation and Observability
 
-### A. Retrieval Evaluation
+### Retrieval Evaluation
 
-- Create a representative dataset of natural-language memory questions.
-- Define expected relevant records for each question.
-- Measure retrieval precision and recall.
-- Evaluate ranking quality using metrics such as MRR and nDCG.
-- Compare structured, keyword, vector and hybrid retrieval.
-- Benchmark retrieval latency.
+- [ ] Create a representative dataset of natural-language memory questions.
+- [ ] Define expected relevant records for each question.
+- [ ] Measure retrieval precision and recall.
+- [ ] Evaluate ranking quality using MRR and nDCG.
+- [ ] Compare structured, keyword, vector and hybrid retrieval.
+- [ ] Benchmark retrieval latency.
 
-### B. Answer Evaluation
+### Answer Evaluation
 
-- Evaluate whether answers are grounded in retrieved evidence.
-- Measure citation and source-reference correctness.
-- Test whether the assistant correctly handles insufficient evidence.
-- Detect unsupported claims and hallucinations.
-- Evaluate consistency across model providers and prompt changes.
+- [ ] Evaluate whether answers are grounded in retrieved evidence.
+- [ ] Measure citation and source-reference correctness.
+- [ ] Test insufficient-evidence responses.
+- [ ] Detect unsupported claims and hallucinations.
+- [ ] Evaluate consistency across model providers and prompt changes.
 
-### C. Agent and Workflow Observability
+### Agent and Workflow Observability
 
-- Trace LangGraph workflow execution.
-- Record tool calls and execution results.
-- Monitor model latency and token usage.
-- Track processing failures and retries.
-- Measure cost per query.
-- Monitor queue health and worker performance.
-- Identify slow retrieval and generation stages.
+- [ ] Trace LangGraph workflow execution.
+- [ ] Record tool calls and execution results.
+- [ ] Monitor model latency and token usage.
+- [ ] Track processing failures and retries.
+- [ ] Measure cost per query.
+- [ ] Monitor queue health and worker performance.
+- [ ] Identify slow retrieval and generation stages.
 
 Use LangSmith where it adds value to LangChain and LangGraph workflows. Keep application-wide metrics and logs available through appropriate observability infrastructure such as OpenTelemetry.
 
-## 3. Security and Privacy
+## Security and Privacy
 
-- Audit authentication and session management.
-- Enforce ownership checks across every API and retrieval operation.
-- Evaluate PostgreSQL Row-Level Security where appropriate.
-- Prevent cross-user retrieval and embedding leakage.
-- Protect original media and face crops.
-- Secure file access using private storage and controlled access mechanisms.
-- Validate file uploads and document-processing inputs.
-- Protect tools against prompt injection and unsafe arguments.
-- Keep secrets out of source control.
-- Add rate limits and abuse protection.
-- Audit sensitive operations.
-- Define data retention, deletion and account-removal procedures.
+- [ ] Audit authentication and session management.
+- [ ] Enforce ownership checks across every API and retrieval operation.
+- [ ] Evaluate PostgreSQL Row-Level Security where appropriate.
+- [ ] Prevent cross-user retrieval and embedding leakage.
+- [ ] Protect original media and face crops.
+- [ ] Secure original media using private storage and controlled access.
+- [ ] Validate file uploads and document-processing inputs.
+- [ ] Protect tools against prompt injection and unsafe arguments.
+- [ ] Keep secrets out of source control.
+- [ ] Add rate limits and abuse protection.
+- [ ] Audit sensitive operations.
+- [ ] Define data retention, deletion and account-removal procedures.
 
-## 4. Reliability and Deployment
+## Reliability and Deployment
 
-- Separate development and production configurations.
-- Containerize the frontend, backend and supporting services.
-- Move original files to private object storage.
-- Configure managed PostgreSQL and Redis where appropriate.
-- Configure production background workers.
-- Implement structured logging and health checks.
-- Configure database and file backups.
-- Test recovery procedures.
-- Configure CI/CD.
-- Deploy the application and monitor production behaviour.
-
-## 5. Technologies
-
-Docker, PostgreSQL, Redis, private object storage such as Cloudflare R2 or an equivalent service, a suitable cloud provider, GitHub Actions, OpenTelemetry, LangSmith where useful, structured logging and managed infrastructure.
-
-## 6. Implementation Checkpoints
-
-- [ ] Create an AI retrieval evaluation dataset.
-- [ ] Implement retrieval quality metrics.
-- [ ] Evaluate answer grounding and citation correctness.
-- [ ] Test insufficient-evidence responses.
-- [ ] Add tracing for LangGraph workflows.
-- [ ] Track LLM latency, token usage and cost.
-- [ ] Monitor background queues and workers.
-- [ ] Audit authentication and authorization.
-- [ ] Test cross-user isolation.
-- [ ] Test prompt injection and unsafe tool arguments.
-- [ ] Review file storage and access security.
-- [ ] Configure production environment variables and secrets.
-- [ ] Configure private object storage.
-- [ ] Containerize application services.
-- [ ] Configure production PostgreSQL and Redis.
-- [ ] Implement CI/CD.
-- [ ] Deploy frontend, backend and workers.
-- [ ] Add health checks and monitoring.
-- [ ] Configure backups and recovery procedures.
-- [ ] Run end-to-end production tests.
+- [ ] Separate development and production configurations.
+- [ ] Containerize the frontend, backend and supporting services.
+- [ ] Configure production PostgreSQL.
+- [ ] Configure production Redis.
+- [ ] Configure production background workers.
+- [ ] Implement structured logging and health checks.
+- [ ] Configure database and file backups.
+- [ ] Test recovery procedures.
+- [ ] Configure CI/CD.
+- [ ] Deploy the main backend.
+- [ ] Deploy required worker services.
+- [ ] Verify frontend-backend production integration.
+- [ ] Monitor production behaviour.
+- [ ] Run load and concurrency tests.
 - [ ] Document operational procedures and known limitations.
 
-## 7. Skills to Gain
-
-- AI evaluation and observability.
-- Retrieval metrics and benchmarking.
-- LLM quality measurement.
-- Agent tracing and debugging.
-- Prompt-injection defence.
-- Multi-tenant application security.
-- Docker and containerization.
-- CI/CD and deployment.
-- Cloud infrastructure.
-- Object storage.
-- Database backups and recovery.
-- Production monitoring.
-- Reliability engineering.
-- AI cost and latency optimization.
-
-## 8. Definition of Done
+## Definition of Done
 
 - [ ] The application is deployed in a production environment.
 - [ ] User data and media remain private.
@@ -1089,24 +856,20 @@ Docker, PostgreSQL, Redis, private object storage such as Cloudflare R2 or an eq
 - [ ] Backups and recovery procedures have been tested.
 - [ ] Upload, processing, search, chat and deletion workflows work in production.
 - [ ] Security and authorization tests pass.
+- [ ] The system has been load-tested against its intended user capacity.
 
 **Deliverable:** A deployed, observable, secure and measurable personal AI memory platform.
 
 ---
 
-# PART C — FUTURE REQUIREMENTS (PAUSED)
+# PART D — FUTURE PRODUCT REQUIREMENTS
 
-These requirements are intentionally excluded from the current working sequence.
-
-They remain part of the long-term product vision but should only be resumed when the core AI memory, retrieval, document and agent infrastructure is stable.
-
-The requirements below are not considered completed merely because related database fields or partial interfaces already exist. Each will need its own implementation review before being resumed.
+These requirements are intentionally paused. They should be resumed after the beta and production foundations are stable.
 
 # FR-1 — Event & Ceremony Recognition
 
 **Status:** Paused  
-**Priority:** Future Requirement  
-**Reason for postponement:** Focus first on unified memory retrieval and multimodal intelligence.
+**Priority:** Future requirement
 
 ## Objective
 
@@ -1145,8 +908,7 @@ PostgreSQL, React, TypeScript, Gemini or another vision model, computer vision, 
 # FR-2 — Expanded Personal Memory & Relationship Graph
 
 **Status:** Paused  
-**Priority:** Future Requirement  
-**Reason for postponement:** Complete the core multimodal retrieval foundation before expanding the structured personal knowledge model.
+**Priority:** Future requirement
 
 ## Objective
 
@@ -1186,8 +948,7 @@ PostgreSQL, relational modelling, graph data modelling, knowledge representation
 # FR-3 — Dedicated Structured Search & Advanced Filters
 
 **Status:** Paused  
-**Priority:** Future Requirement  
-**Reason for postponement:** The initial search experience will be developed through the RAG and hybrid retrieval architecture. A dedicated advanced filter experience can be resumed when the product's search requirements are clearer.
+**Priority:** Future requirement
 
 ## Objective
 
@@ -1208,7 +969,7 @@ Provide a dedicated interface for users who prefer selecting filters instead of 
 ## Future Checkpoints
 
 - [ ] Review the search capabilities implemented in Phase 6.
-- [ ] Identify filter requirements that are not covered by conversational search.
+- [ ] Identify filter requirements not covered by conversational search.
 - [ ] Design dedicated search APIs.
 - [ ] Implement combined filters.
 - [ ] Build an advanced search interface.
@@ -1224,8 +985,7 @@ PostgreSQL, SQL, indexing, query optimization, React, TypeScript, API design and
 # FR-4 — Albums, Collections & Safe Memory Actions
 
 **Status:** Paused  
-**Priority:** Future Requirement  
-**Reason for postponement:** Implement after the core retrieval and agent-tool infrastructure is stable.
+**Priority:** Future requirement
 
 ## Objective
 
@@ -1263,9 +1023,9 @@ PostgreSQL, Node.js, React, TypeScript, LangGraph, tool calling, MCP where appro
 
 ---
 
-# PART D — TECHNOLOGY AND SKILL DEVELOPMENT MAP
+# PART E — TECHNOLOGY AND SKILL DEVELOPMENT MAP
 
-This section maps the major technologies to their architectural responsibilities. The purpose is to ensure that each technology is used for a meaningful reason and can be explained clearly during technical interviews.
+This section maps the major technologies to their architectural responsibilities.
 
 | Technology                  | Responsibility in MemoSphereAI                                                  |
 | --------------------------- | ------------------------------------------------------------------------------- |
@@ -1275,6 +1035,7 @@ This section maps the major technologies to their architectural responsibilities
 | PostgreSQL                  | Primary relational database                                                     |
 | Redis + BullMQ              | Background jobs and asynchronous processing                                     |
 | Gemini / Vision models      | Image and multimodal understanding                                              |
+| Gemini Live                 | Real-time voice interaction                                                     |
 | OpenCV + SFace              | Face detection and face embeddings                                              |
 | pgvector                    | Vector storage and similarity retrieval                                         |
 | Embedding models            | Semantic representations of searchable content                                  |
@@ -1286,19 +1047,21 @@ This section maps the major technologies to their architectural responsibilities
 | MCP                         | Standardized exposure of application tools and resources to external AI clients |
 | FFmpeg                      | Video and audio processing                                                      |
 | Speech-to-Text              | Audio transcription                                                             |
-| Text-to-Speech              | Spoken assistant responses                                                      |
-| Voice Agent                 | Voice-based interaction with the existing AI assistant                          |
+| Text-to-Speech / Live Voice | Spoken assistant interaction                                                    |
 | LangSmith                   | AI workflow tracing and evaluation where useful                                 |
 | OpenTelemetry               | Application-wide observability                                                  |
 | Docker                      | Containerization                                                                |
 | GitHub Actions              | Automated testing and CI/CD                                                     |
-| Cloud Object Storage        | Private storage for original media and generated assets                         |
+| AWS S3                      | Private object storage for original media and generated assets                  |
+| AWS SDK                     | Backend integration with S3                                                     |
+| AWS IAM                     | Access control for AWS resources                                                |
+| Admin Dashboard             | Beta user, storage and operational monitoring                                   |
 
 ## Important Architectural Decisions
 
 1. **PostgreSQL remains the primary source of truth.** It stores users, media metadata, relationships, extracted facts and application records.
 
-2. **pgvector is the initial vector retrieval solution.** A dedicated vector database should only be introduced if benchmarks or operational requirements justify the additional infrastructure.
+2. **pgvector is the initial vector retrieval solution.** A dedicated vector database should only be introduced if benchmarks or operational requirements justify it.
 
 3. **Face embeddings and semantic embeddings are different.** SFace embeddings are used for face similarity and identity grouping. They must not be reused for general-purpose semantic image or text search.
 
@@ -1308,7 +1071,7 @@ This section maps the major technologies to their architectural responsibilities
 
 6. **Tool calling and MCP are not interchangeable.** Tool calling allows the model to invoke application functions. MCP standardizes how compatible clients discover and interact with exposed tools and resources.
 
-7. **The internal assistant and MCP server should reuse application services.** Neither should bypass the backend's authentication, authorization or business logic.
+7. **The internal assistant and MCP server should reuse application services.** Neither should bypass backend authentication, authorization or business logic.
 
 8. **Voice is another interface to the same intelligence layer.** It should reuse the existing retrieval and agent workflows instead of creating a separate assistant.
 
@@ -1316,55 +1079,92 @@ This section maps the major technologies to their architectural responsibilities
 
 10. **AI quality must be measurable.** Retrieval quality, groundedness, citation correctness, latency, token usage and tool execution should be evaluated systematically.
 
----
+11. **S3 is object storage, not the application's metadata database.** PostgreSQL tracks media ownership, storage keys, usage and processing metadata.
 
-# PART E — OVERALL ROADMAP STATUS
+12. **Storage quotas must include generated assets.** Thumbnails, face crops and video frames consume storage and must be included in per-user usage.
 
-| Category            | Phase | Milestone                                                    | Status      |
-| ------------------- | ----- | ------------------------------------------------------------ | ----------- |
-| Completed           | 1     | Project Foundation & Media Upload                            | Completed   |
-| Completed           | 2     | Background Media Processing Foundation                       | Completed   |
-| Completed           | 3     | Image Understanding & Basic Visual Analysis                  | Completed   |
-| Completed           | 4     | Face Detection & Face Embeddings                             | Completed   |
-| Completed           | 5     | People Grouping & User Identity Confirmation                 | Completed   |
-| Current Working     | 6     | AI Memory Search, Hybrid Retrieval & RAG                     | Not Started |
-| Current Working     | 7     | Screenshots, PDFs & Document Intelligence                    | Not Started |
-| Current Working     | 8     | Video & Audio Memory Intelligence                            | Not Started |
-| Current Working     | 9     | MCP Integration & Extensible Agentic Tool Platform           | Not Started |
-| Current Working     | 10    | Voice Agent & Conversational Interface                       | Not Started |
-| Current Working     | 11    | AI Evaluation, Security, Reliability & Production Deployment | Not Started |
-| Future Requirements | FR-1  | Event & Ceremony Recognition                                 | Paused      |
-| Future Requirements | FR-2  | Expanded Personal Memory & Relationship Graph                | Paused      |
-| Future Requirements | FR-3  | Dedicated Structured Search & Advanced Filters               | Paused      |
-| Future Requirements | FR-4  | Albums, Collections & Safe Memory Actions                    | Paused      |
+13. **Backend enforcement is mandatory.** Registration limits, upload counts, file-size limits, storage quotas and admin permissions must be validated server-side.
+
+14. **Admin analytics should minimize exposure of personal data.** Administrators need operational metadata, not unrestricted access to private user memories.
+
+15. **The beta user limit is an access-control rule, not a performance guarantee.** Load testing is required before making claims about maximum concurrent users.
 
 ---
 
-# PART F — NEXT DEVELOPMENT MILESTONE
+# PART F — OVERALL ROADMAP STATUS
 
-## Start with Phase 6 — AI Memory Search, Hybrid Retrieval & RAG
+| Category            | Phase | Milestone                                                  | Status      |
+| ------------------- | ----- | ---------------------------------------------------------- | ----------- |
+| Completed           | 1     | Project Foundation & Media Upload                          | Completed   |
+| Completed           | 2     | Background Media Processing Foundation                     | Completed   |
+| Completed           | 3     | Image Understanding & Basic Visual Analysis                | Completed   |
+| Completed           | 4     | Face Detection & Face Embeddings                           | Completed   |
+| Completed           | 5     | People Grouping & User Identity Confirmation               | Completed   |
+| Completed           | 6     | AI Memory Search, Hybrid Retrieval & RAG                   | Completed   |
+| Completed           | 7     | Screenshots, PDFs & Document Intelligence                  | Completed   |
+| Completed           | 8     | Video & Audio Memory Intelligence                          | Completed   |
+| Completed           | 9     | Voice Agent & Conversational Interface                     | Completed   |
+| Current Development | 10    | Beta Launch, S3 Storage, User Limits & Admin Dashboard     | In Progress |
+| Paused              | 11    | MCP Integration & Extensible Agentic Tool Platform         | Paused      |
+| Paused              | 12    | Production Readiness, AI Evaluation, Security & Deployment | Paused      |
+| Future Requirement  | FR-1  | Event & Ceremony Recognition                               | Paused      |
+| Future Requirement  | FR-2  | Expanded Personal Memory & Relationship Graph              | Paused      |
+| Future Requirement  | FR-3  | Dedicated Structured Search & Advanced Filters             | Paused      |
+| Future Requirement  | FR-4  | Albums, Collections & Safe Memory Actions                  | Paused      |
 
-The next milestone is to transform the existing media and people-recognition foundation into a searchable personal memory system.
+---
 
-The implementation should begin with architecture and data modelling rather than immediately building the chat interface.
+# PART G — CURRENT DEVELOPMENT MILESTONE
 
-Recommended implementation order:
+## Phase 10 — Beta Launch, S3 Storage, User Limits & Admin Dashboard
 
-1. Review the existing database and media-analysis structures.
-2. Define the searchable memory and embedding data model.
-3. Select appropriate text and image-text embedding models.
-4. Implement the embedding and indexing pipeline.
-5. Implement SQL, keyword and vector retrieval independently.
-6. Combine them into hybrid retrieval.
-7. Evaluate retrieval quality.
-8. Integrate LangChain where it provides useful abstractions.
-9. Build the LangGraph orchestration workflow.
-10. Introduce validated tool/function calling.
-11. Implement evidence-grounded RAG responses.
-12. Build the chat interface and evidence presentation.
-13. Add automated tests for retrieval accuracy, security and answer quality.
+The immediate objective is to prepare MemoSphereAI for its first controlled beta release.
 
-**Do not begin by introducing every AI technology at once.** Build and verify each architectural layer before connecting it to the next. This will make the final system easier to debug, evaluate, explain and extend.
+### Agreed Initial Beta Configuration
+
+| Setting                  | Initial value |
+| ------------------------ | ------------: |
+| Maximum registered users |           100 |
+| Images per user          |           100 |
+| Audio files per user     |            10 |
+| Videos per user          |             5 |
+| Documents per user       |            10 |
+| Total storage per user   |      1,024 MB |
+| Maximum image size       |         10 MB |
+| Maximum video size       |        100 MB |
+| Maximum document size    |         20 MB |
+| Maximum audio duration   |    60 minutes |
+| Storage warning          |           80% |
+| Storage critical warning |           90% |
+
+The initial beta capacity is a controlled launch target. It is not a claim that the current infrastructure has been load-tested for 100 simultaneous users.
+
+### Recommended Implementation Order
+
+1. Review the existing backend environment configuration.
+2. Add and validate the beta and upload-limit environment variables.
+3. Review existing user, media and storage database structures.
+4. Design the per-user usage tracking model.
+5. Implement the central quota and usage service.
+6. Implement concurrency-safe registration limits.
+7. Implement concurrency-safe upload reservations.
+8. Complete S3 storage integration for originals and generated assets.
+9. Verify media retrieval and deletion through storage adapters.
+10. Add usage updates for successful uploads and deletions.
+11. Add storage reconciliation and cleanup jobs.
+12. Expose an authenticated user usage API.
+13. Update upload interfaces to display limits and remaining quota.
+14. Implement backend administrator authorization.
+15. Build the admin dashboard overview.
+16. Implement user listing and user usage details.
+17. Add storage and processing analytics.
+18. Add administrator account-management actions and audit logs.
+19. Add the beta-full registration experience.
+20. Run tests for registration limits, quotas, storage and authorization.
+21. Deploy the main backend and required workers.
+22. Run end-to-end beta tests before inviting users.
+
+**Development rule:** Work incrementally. Inspect existing code before editing, preserve existing architecture, use named SQL migrations, run targeted tests after each change and commit only at verified checkpoints.
 
 ---
 
@@ -1376,13 +1176,17 @@ MemoSphereAI should ultimately become a privacy-first multimodal personal memory
 - Extract useful information from screenshots and documents.
 - Understand videos and audio recordings.
 - Connect memories with people, events, dates, places and facts.
-- Search across all supported media using structured, keyword and semantic retrieval.
+- Search across supported media using structured, keyword and semantic retrieval.
 - Answer natural-language questions using RAG and traceable evidence.
 - Execute permitted operations through validated agent tools.
 - Expose selected capabilities to external AI clients through MCP.
 - Support natural voice conversations.
+- Store personal media using private, durable object storage.
+- Enforce per-user storage and upload limits.
+- Provide administrators with secure operational visibility.
+- Support controlled beta access and future user growth.
 - Protect personal information through strong security and user-controlled permissions.
 
-**Engineering principle:** Every technology should have a clear responsibility, every AI-generated answer should have evidence, every sensitive action should have an authorization boundary, and every major capability should be tested before becoming part of the product.
+**Engineering principle:** Every technology should have a clear responsibility, every AI-generated answer should have evidence, every sensitive action should have an authorization boundary, every resource limit should be enforced by the backend, and every major capability should be tested before becoming part of the product.
 
 The objective is not simply to integrate many AI frameworks. It is to build a coherent, modular and measurable AI system while developing the engineering depth required to understand and defend every architectural decision.

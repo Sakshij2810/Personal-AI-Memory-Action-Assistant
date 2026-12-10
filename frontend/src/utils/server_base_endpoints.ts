@@ -10,6 +10,7 @@ export const server_base_endpoints = {
     get_all_images: "/api/v1/media",
     get_audio_video: "/api/v1/media/audio-video",
     get_audio_video_details: (id: string) => `/api/v1/media/${id}/audio-video`,
+    update_manual_description: (id: string) => `/api/v1/media/${id}/description`,
     stream_audio_video: (id: string) => `/api/v1/media/${id}/stream`,
     video_scene_frame: (id: string, sceneId: string) =>
       `/api/v1/media/${id}/frames/${sceneId}`,

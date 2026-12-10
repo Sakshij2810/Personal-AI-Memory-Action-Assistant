@@ -23,6 +23,7 @@ export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(
       storage_key: string;
       mime_type: string;
       description: string | null;
+      manual_description: string | null;
       audio_processing_status: string | null;
       video_processing_status: string | null;
     }>(
@@ -31,6 +32,7 @@ export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(
         media.storage_key,
         media.mime_type,
         analysis.description,
+        media.manual_description,
         media.audio_processing_status,
         media.video_processing_status
       FROM media_files media
@@ -50,21 +52,35 @@ export const embeddingWorker = new Worker<GenerateEmbeddingJobData>(
 
     const media = mediaResult.rows[0];
 
-    if (media.mime_type.startsWith("image/")) {
-      if (!media.description?.trim()) {
-        console.log(`Image ${mediaId} has no completed description. Skipping.`);
-        return { success: true, skipped: true, mediaId };
-      }
+    // User-provided descriptions are embedded independently of AI analysis
+    // and media-specific processing, including for PDFs.
+    if (media.manual_description?.trim()) {
+      const manualDescription = media.manual_description.trim();
+      const manualEmbedding = await generateTextEmbedding(manualDescription);
 
-      const textEmbedding = await generateTextEmbedding(media.description);
       await saveMemoryEmbedding({
         userId,
         mediaId,
         type: "text",
-        sourceType: "media_description",
-        content: media.description.trim(),
-        embedding: textEmbedding,
+        sourceType: "manual_description",
+        content: manualDescription,
+        sourceMetadata: { source: "media_files.manual_description" },
+        embedding: manualEmbedding,
       });
+    }
+
+    if (media.mime_type.startsWith("image/")) {
+      if (media.description?.trim()) {
+        const textEmbedding = await generateTextEmbedding(media.description);
+        await saveMemoryEmbedding({
+          userId,
+          mediaId,
+          type: "text",
+          sourceType: "media_description",
+          content: media.description.trim(),
+          embedding: textEmbedding,
+        });
+      }
 
       const imageBuffer = await getMediaStorage().getFile(
         "originals",

@@ -23,6 +23,7 @@ export interface MemoryEvidence {
   mimeType: string;
   uploadedAt: Date;
   description: string | null;
+  manualDescription?: string | null;
   score: number;
   sources: string[];
   documentMatches: HybridMemorySearchResult["documentMatches"];
@@ -51,6 +52,7 @@ function toEvidence(result: HybridMemorySearchResult): MemoryEvidence {
     mimeType: result.mimeType,
     uploadedAt: result.uploadedAt,
     description: result.description,
+    manualDescription: result.manualDescription,
     score: result.score,
     sources: result.sources,
     documentMatches: result.documentMatches,
@@ -123,6 +125,8 @@ export async function answerMemoryQuestion(
           mediaId: item.mediaId,
           filename: item.filename,
           description: item.description,
+          manualDescription: item.manualDescription,
+          labels: item.labels,
         })),
       }),
     },
@@ -149,6 +153,7 @@ export async function answerMemoryQuestion(
     mimeType: memory.mimeType,
     uploadedAt: memory.uploadedAt,
     description: memory.description,
+    manualDescription: memory.manualDescription,
     labels: memory.labels,
     documentMatches: memory.documentMatches,
     audioMatches: memory.audioMatches,
@@ -161,6 +166,7 @@ export async function answerMemoryQuestion(
       content: `You are MemoSphereAI, a personal memory assistant.
 
 Answer the user's question using ONLY the supplied memory evidence.
+Use manualDescription as user-provided context; it may contain project rates, areas, services, contract details, and other facts not present in AI-generated descriptions. Use it to answer factual and comparison questions when relevant.
 For document evidence, use documentMatches and cite the matching page number in your answer.
 For audio evidence, use audioMatches transcript excerpts and their start/end timestamps when relevant.
 For video evidence, use videoMatches scene descriptions and their start/end timestamps when relevant.

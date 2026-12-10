@@ -7,6 +7,7 @@ export type DocumentProcessingStatus =
 export interface DocumentRecord {
   id: string;
   filename: string;
+  manual_description: string | null;
   mime_type: string;
   file_size: number;
   uploaded_at: string;

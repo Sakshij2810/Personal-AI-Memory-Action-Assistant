@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import embeddingQueue from "../queues/embedding.queue.js";
 import { findMediaNeedingEmbeddings } from "../services/ai/rag/vector-store/embedding.repository.js";
 
@@ -10,8 +11,20 @@ const ACTIVE_STATES = [
   "prioritized",
 ];
 
-export async function enqueueEmbeddingJob(mediaId: string, userId: string) {
-  const jobId = `embedding-${mediaId}`;
+export async function enqueueEmbeddingJob(
+  mediaId: string,
+  userId: string,
+  options?: { manualDescription: string | null },
+) {
+  // Each manual-description revision gets its own job. This prevents an
+  // already-active general embedding job from swallowing a newer edit.
+  const jobId = options
+    ? `embedding-${mediaId}-manual-${createHash("sha256")
+        .update(options.manualDescription ?? "")
+        .digest("hex")
+        .slice(0, 24)}`
+    : `embedding-${mediaId}`;
+
   const existing = await embeddingQueue.getJob(jobId);
 
   if (existing) {
@@ -23,6 +36,8 @@ export async function enqueueEmbeddingJob(mediaId: string, userId: string) {
 
     if (state === "failed" || state === "completed") {
       await existing.remove();
+    } else {
+      return existing;
     }
   }
 
@@ -38,6 +53,22 @@ export async function recoverUnqueuedEmbeddingJobs() {
 
   for (const item of media) {
     try {
+      const manualDescription = item.manual_description?.trim();
+
+      if (manualDescription) {
+        const manualHash = createHash("sha256")
+          .update(manualDescription)
+          .digest("hex")
+          .slice(0, 24);
+        const manualJob = await embeddingQueue.getJob(
+          `embedding-${item.id}-manual-${manualHash}`,
+        );
+
+        if (manualJob && (await manualJob.getState()) !== "completed") {
+          continue;
+        }
+      }
+
       const jobId = `embedding-${item.id}`;
       const existing = await embeddingQueue.getJob(jobId);
 

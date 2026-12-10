@@ -1,6 +1,7 @@
 export interface GalleryImage {
   id: string;
   filename: string;
+  manual_description: string | null;
   storage_key: string;
   mime_type: string;
   file_size: number;

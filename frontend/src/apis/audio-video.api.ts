@@ -40,3 +40,13 @@ export const uploadAudioVideo = async (
   );
   return data;
 };
+
+export const updateManualMediaDescription = async (
+  mediaId: string,
+  description: string,
+): Promise<void> => {
+  await api.patch(
+    server_base_endpoints.media.update_manual_description(mediaId),
+    { description },
+  );
+};

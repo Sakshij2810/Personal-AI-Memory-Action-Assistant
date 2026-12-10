@@ -685,32 +685,27 @@ describe("Media upload integration tests", () => {
   // DOCUMENT UPLOAD INTEGRATION TESTS
   // ==================================================
 
-  it("uploads PDF and image documents and persists their metadata without queuing image jobs", async () => {
+  it("uploads PDF documents and persists their metadata without queuing image jobs", async () => {
     const pdfBuffer = Buffer.from(
       "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF",
     );
-    const pngBuffer = await createPng();
-
     const response = await request(app)
       .post("/api/v1/media/upload/documents")
       .set("Cookie", `session=${sessionId}`)
       .attach("documents", pdfBuffer, {
         filename: "receipt.pdf",
         contentType: "application/pdf",
-      })
-      .attach("documents", pngBuffer, {
-        filename: "document-screenshot.png",
-        contentType: "image/png",
       });
 
     expect(response.status).toBe(201);
     expect(response.body.success).toBe(true);
-    expect(response.body.count).toBe(2);
-    expect(response.body.documents).toHaveLength(2);
+    expect(response.body.count).toBe(1);
+    expect(response.body.documents).toHaveLength(1);
 
     for (const document of response.body.documents) {
       expect(document.id).toBeDefined();
       expect(document.storage_key).toBeDefined();
+      expect(document.mime_type).toBe("application/pdf");
 
       await expect(
         getMediaStorage().fileExists("originals", document.storage_key),
@@ -751,9 +746,6 @@ describe("Media upload integration tests", () => {
       ).toBeUndefined();
     }
 
-    expect(
-      response.body.documents.map((document: { mime_type: string }) => document.mime_type),
-    ).toEqual(["application/pdf", "image/png"]);
   });
 
   it("rejects document uploads without authentication", async () => {
@@ -787,7 +779,7 @@ describe("Media upload integration tests", () => {
 
     expect(response.status).toBe(400);
     expect(response.body.message).toBe(
-      "Only PDF, JPEG, PNG and WEBP documents are allowed.",
+      "Only PDF documents are allowed.",
     );
 
     const dbResult = await pool.query(

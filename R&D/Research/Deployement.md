@@ -20,7 +20,7 @@ Deploy MemoSphereAI using free-tier services initially, with the following goals
 
 | Component      | Recommended service     | Purpose                                   |
 | -------------- | ----------------------- | ----------------------------------------- |
-| Frontend       | Cloudflare Pages        | React application hosting                 |
+| Frontend       | vercel                  | React application hosting                 |
 | Backend API    | Render                  | Node.js + Express API                     |
 | Face Service   | Render                  | Python + FastAPI                          |
 | PostgreSQL     | Neon                    | Managed PostgreSQL + pgvector             |

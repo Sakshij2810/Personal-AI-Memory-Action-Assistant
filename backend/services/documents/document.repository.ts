@@ -41,10 +41,7 @@ export const markDocumentProcessing = async (
     WHERE id = $1
       AND user_id = $2
       AND mime_type IN (
-        'application/pdf',
-        'image/jpeg',
-        'image/png',
-        'image/webp'
+        'application/pdf'
       )
       AND document_processing_status IN ('pending', 'failed')
     RETURNING id
@@ -72,10 +69,7 @@ export const resetFailedDocumentForReprocessing = async (
       AND user_id = $2
       AND status = 'uploaded'
       AND mime_type IN (
-        'application/pdf',
-        'image/jpeg',
-        'image/png',
-        'image/webp'
+        'application/pdf'
       )
       AND document_processing_status = 'failed'
     RETURNING id

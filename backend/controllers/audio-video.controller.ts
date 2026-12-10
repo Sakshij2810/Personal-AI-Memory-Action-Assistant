@@ -15,6 +15,7 @@ export const getAudioVideoLibrary = async (req: Request, res: Response) => {
       SELECT
         id,
         filename,
+        manual_description,
         mime_type,
         file_size,
         duration_seconds,
@@ -71,6 +72,7 @@ export const getAudioVideoDetails = async (req: Request, res: Response) => {
       SELECT
         id,
         filename,
+        manual_description,
         mime_type,
         file_size,
         duration_seconds,

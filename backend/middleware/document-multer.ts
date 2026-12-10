@@ -10,16 +10,10 @@ fs.mkdirSync(documentStorageDir, { recursive: true });
 
 export const DOCUMENT_MIME_TYPES = [
   "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
 ] as const;
 
 const mimeExtensions: Record<string, string> = {
   "application/pdf": ".pdf",
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
 };
 
 const storage = multer.diskStorage({
@@ -43,7 +37,7 @@ const fileFilter: multer.Options["fileFilter"] = (_req, file, cb) => {
   ) {
     cb(null, true);
   } else {
-    cb(new Error("Only PDF, JPEG, PNG and WEBP documents are allowed."));
+    cb(new Error("Only PDF documents are allowed."));
   }
 };
 

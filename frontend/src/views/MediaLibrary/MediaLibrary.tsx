@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FiAlertCircle,
@@ -18,6 +18,7 @@ import {
   fetchAudioVideoDetails,
   fetchAudioVideoLibrary,
   uploadAudioVideo,
+  updateManualMediaDescription,
 } from "../../apis/audio-video.api";
 import { server_base_endpoints } from "../../utils/server_base_endpoints";
 import type {
@@ -78,10 +79,12 @@ function MediaLibrary() {
   const queryClient = useQueryClient();
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [search, setSearch] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [manualDescription, setManualDescription] = useState("");
 
   const libraryQuery = useQuery({
     queryKey: QUERY_KEY,
@@ -132,6 +135,22 @@ function MediaLibrary() {
   );
 
   const activeRecord = detailsQuery.data?.media;
+
+  useEffect(() => {
+    if (activeRecord && activeRecord.id === activeId) {
+      setManualDescription(activeRecord.manual_description ?? "");
+    }
+  }, [activeId, activeRecord?.id, activeRecord?.manual_description]);
+
+  const descriptionMutation = useMutation({
+    mutationFn: (description: string) =>
+      updateManualMediaDescription(activeId!, description),
+    onSuccess: () => {
+      toast.success("Manual description saved.");
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    },
+    onError: () => toast.error("Could not save the manual description."),
+  });
 
   const submitUpload = () => {
     if (!selectedFile) {
@@ -194,38 +213,88 @@ function MediaLibrary() {
           </div>
         </header>
 
-        <section className="rounded-2xl border theme-border theme-surface p-5">
-          <h2 className="mb-1 font-medium">Upload a recording</h2>
-          <p className="mb-4 text-sm theme-text-secondary">
-            Audio: MP3, WAV, M4A, AAC, FLAC, OGG or WebM · Up to 500 MB / 60
-            minutes.
-            <br />
-            Video: MP4, MOV or WebM · Up to 1 GB / 30 minutes.
-          </p>
+        <section
+          className="rounded-2xl border theme-border theme-surface p-5 sm:p-6"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            const file = event.dataTransfer.files?.[0];
+            if (file) setSelectedFile(file);
+          }}
+        >
+          <div className="mb-5">
+            <h2 className="text-lg font-semibold">Upload your memories</h2>
+            <p className="mt-1 text-sm theme-text-secondary">
+              Add an audio or video recording to your personal memory library.
+            </p>
+          </div>
 
-          <input
-            type="file"
-            accept="audio/*,video/mp4,video/quicktime,video/webm"
-            onChange={(event) =>
-              setSelectedFile(event.target.files?.[0] ?? null)
-            }
-            className="block w-full text-sm theme-text-secondary file:mr-4 file:rounded-lg file:border-0 file:theme-bg-tertiary file:px-4 file:py-2 file:theme-text hover:file:theme-bg-tertiary"
-          />
+          <div className="rounded-xl border-2 border-dashed theme-border p-6 text-center sm:p-9">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full theme-bg-tertiary">
+              <FiUpload size={22} className="theme-text-secondary" />
+            </div>
+            <p className="font-medium">Drag and drop your recording here</p>
+            <p className="mt-1 text-sm theme-text-secondary">
+              or choose a file from your device
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="audio/*,video/mp4,video/quicktime,video/webm"
+              onChange={(event) => {
+                setSelectedFile(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-4 rounded-lg border theme-border px-4 py-2 text-sm font-medium hover:theme-bg-tertiary"
+            >
+              Browse files
+            </button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs theme-text-secondary">
+            <span>Audio: up to 500 MB / 60 minutes</span>
+            <span>Video: up to 1 GB / 30 minutes</span>
+            <span>MP3, WAV, M4A, AAC, FLAC, OGG, MP4, MOV, WebM</span>
+          </div>
 
           {selectedFile && (
-            <p className="mt-2 text-xs theme-text-secondary">
-              {selectedFile.name} · {formatSize(selectedFile.size)}
-            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl theme-bg-tertiary p-3">
+              <div className="flex min-w-0 items-center gap-3">
+                {selectedFile.type.startsWith("audio/") ? (
+                  <FiHeadphones size={20} className="shrink-0 theme-text-secondary" />
+                ) : (
+                  <FiVideo size={20} className="shrink-0 theme-text-secondary" />
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{selectedFile.name}</p>
+                  <p className="text-xs theme-text-secondary">{formatSize(selectedFile.size)}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedFile(null)}
+                className="text-sm theme-text-secondary hover:theme-text"
+              >
+                Remove
+              </button>
+            </div>
           )}
 
-          <button
-            onClick={submitUpload}
-            disabled={!selectedFile || uploadMutation.isPending}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg theme-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:theme-text-button-black"
-          >
-            <FiUpload />
-            {uploadMutation.isPending ? "Uploading..." : "Upload recording"}
-          </button>
+          <div className="mt-5 flex justify-end">
+            <button
+              onClick={submitUpload}
+              disabled={!selectedFile || uploadMutation.isPending}
+              className="inline-flex items-center gap-2 rounded-lg theme-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FiUpload />
+              {uploadMutation.isPending ? "Uploading..." : "Upload memory"}
+            </button>
+          </div>
         </section>
 
         <section className="space-y-4">
@@ -346,6 +415,36 @@ function MediaLibrary() {
                       {detailsQuery.data &&
                         detailsQuery.data.media.id === record.id && (
                           <>
+                            <section className="space-y-3 rounded-xl border theme-border p-4">
+                              <div>
+                                <h3 className="font-semibold">Manual Description</h3>
+                                <p className="mt-1 text-xs theme-text-secondary">
+                                  Add your own context for this recording. This stays separate from AI-generated analysis.
+                                </p>
+                              </div>
+                              <textarea
+                                value={manualDescription}
+                                onChange={(event) => setManualDescription(event.target.value)}
+                                maxLength={2000}
+                                rows={4}
+                                placeholder="Describe this audio or video..."
+                                className="w-full rounded-lg border theme-border theme-surface p-3 text-sm outline-none focus:border-[var(--border-strong)]"
+                              />
+                              <div className="flex items-center justify-between gap-3">
+                                <span className="text-xs theme-text-secondary">
+                                  {manualDescription.length}/2000 characters
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={descriptionMutation.isPending}
+                                  onClick={() => descriptionMutation.mutate(manualDescription)}
+                                  className="rounded-lg theme-button-primary px-4 py-2 text-sm font-medium disabled:opacity-50"
+                                >
+                                  {descriptionMutation.isPending ? "Saving..." : "Save description"}
+                                </button>
+                              </div>
+                            </section>
+
                             <div className="rounded-xl theme-accent p-3">
                               {isAudio && (
                                 <audio

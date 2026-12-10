@@ -18,6 +18,7 @@ import {
 } from "../services/audio-video/audio-video.repository.js";
 import { enqueueAudioProcessingJob } from "../helpers/audio-processing.helper.js";
 import { enqueueVideoProcessingJob } from "../helpers/video-processing.helper.js";
+import { enqueueEmbeddingJob } from "../helpers/embedding.helper.js";
 import {
   cleanupStagedFiles,
   deleteStoredFiles,
@@ -302,6 +303,7 @@ export const getUserImages = async (req: Request, res: Response) => {
       SELECT
         id,
         filename,
+        manual_description,
         storage_key,
         mime_type,
         file_size,
@@ -968,14 +970,14 @@ export const getUserDocuments = async (req: Request, res: Response) => {
     const result = await pool.query(
       `
       SELECT
-        id, filename, mime_type, file_size, uploaded_at,
+        id, filename, manual_description, mime_type, file_size, uploaded_at,
         document_processing_status, document_processing_error,
         document_processing_attempt_count, document_processed_at
       FROM media_files
       WHERE user_id = $1
         AND status = 'uploaded'
         AND mime_type IN (
-          'application/pdf', 'image/jpeg', 'image/png', 'image/webp'
+          'application/pdf'
         )
       ORDER BY uploaded_at DESC
       `,
@@ -1014,7 +1016,7 @@ export const getDocumentDetails = async (req: Request, res: Response) => {
     const result = await pool.query(
       `
       SELECT
-        id, filename, mime_type, file_size, uploaded_at,
+        id, filename, manual_description, mime_type, file_size, uploaded_at,
         document_processing_status, document_processing_error,
         document_processing_attempt_count, document_processed_at
       FROM media_files
@@ -1022,7 +1024,7 @@ export const getDocumentDetails = async (req: Request, res: Response) => {
         AND user_id = $2
         AND status = 'uploaded'
         AND mime_type IN (
-          'application/pdf', 'image/jpeg', 'image/png', 'image/webp'
+          'application/pdf'
         )
       `,
       [documentId, userId],
@@ -1085,7 +1087,7 @@ export const reprocessDocument = async (req: Request, res: Response) => {
           AND user_id = $2
           AND status = 'uploaded'
           AND mime_type IN (
-            'application/pdf', 'image/jpeg', 'image/png', 'image/webp'
+            'application/pdf'
           )
         `,
         [documentId, userId],
@@ -1126,6 +1128,96 @@ export const reprocessDocument = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: "Failed to reprocess document.",
+    });
+  }
+};
+
+export const updateManualMediaDescription = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const userId = req.user?.id;
+    const mediaId = Array.isArray(req.params.id)
+      ? req.params.id[0]
+      : req.params.id;
+    const { description } = req.body ?? {};
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    if (!mediaId || typeof description !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "A valid media ID and description are required.",
+      });
+    }
+
+    const trimmedDescription = description.trim();
+
+    if (trimmedDescription.length > 2000) {
+      return res.status(400).json({
+        success: false,
+        message: "Description cannot exceed 2000 characters.",
+      });
+    }
+
+    const result = await pool.query(
+      `
+      WITH updated_media AS (
+        UPDATE media_files
+        SET manual_description = $1,
+            updated_at = NOW()
+        WHERE id = $2
+          AND user_id = $3
+          AND status = 'uploaded'
+        RETURNING id, manual_description
+      ),
+      deleted_embedding AS (
+        DELETE FROM memory_embeddings embedding
+        USING updated_media
+        WHERE embedding.media_file_id = updated_media.id
+          AND embedding.user_id = $3
+          AND embedding.source_type = 'manual_description'
+      )
+      SELECT id, manual_description
+      FROM updated_media
+      `,
+      [trimmedDescription || null, mediaId, userId],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Media not found.",
+      });
+    }
+
+    try {
+      await enqueueEmbeddingJob(mediaId, userId, {
+        manualDescription: trimmedDescription || null,
+      });
+    } catch (queueError) {
+      console.error(
+        `Failed to enqueue manual-description embedding for ${mediaId}:`,
+        queueError,
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      media: result.rows[0],
+    });
+  } catch (error: unknown) {
+    console.error("Update manual media description error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update manual media description.",
     });
   }
 };

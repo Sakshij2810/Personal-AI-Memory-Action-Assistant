@@ -14,6 +14,7 @@ import {
   uploadSingleImage,
   getThumbnailImageFile,
   getImageAnalysis,
+  updateManualMediaDescription,
   uploadMultipleDocuments,
   getUserDocuments,
   getDocumentDetails,
@@ -74,6 +75,9 @@ mediaRouter.get("/:id/frames/:sceneId", getVideoSceneFrame);
 mediaRouter.get("/documents", getUserDocuments);
 mediaRouter.post("/documents/:id/reprocess", reprocessDocument);
 mediaRouter.get("/:id/document", getDocumentDetails);
+
+// Manual media description
+mediaRouter.patch("/:id/description", updateManualMediaDescription);
 
 // Existing media endpoints
 mediaRouter.get("/", getUserImages);

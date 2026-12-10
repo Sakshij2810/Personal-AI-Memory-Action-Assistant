@@ -6,6 +6,7 @@ import type { GeneratedEmbedding } from "../embeddings/embedding.service.js";
 export type EmbeddingType = "text" | "image";
 export type EmbeddingSourceType =
   | "media_description"
+  | "manual_description"
   | "media_image"
   | "document_pages"
   | "audio_transcript"
@@ -56,8 +57,10 @@ export async function saveMemoryEmbedding(input: {
   const defaultSource =
     sourceType === "media_image"
       ? "media_files.original"
-      : sourceType === "document_pages"
-        ? "document_pages"
+      : sourceType === "manual_description"
+        ? "media_files.manual_description"
+        : sourceType === "document_pages"
+          ? "document_pages"
         : sourceType === "audio_transcript"
           ? "audio_transcript_segments"
           : sourceType === "video_scene"
@@ -71,10 +74,17 @@ export async function saveMemoryEmbedding(input: {
       content, source_metadata, embedding, provider, model,
       dimensions, content_hash, status, embedded_at, updated_at
     )
-    VALUES (
+    SELECT
       $1, $2, $3, $4, $5, $6, $7::jsonb, $8::vector,
       $9, $10, $11, $12, 'completed', NOW(), NOW()
-    )
+    FROM media_files media
+    WHERE media.id = $2
+      AND media.user_id = $1
+      AND (
+        $3::varchar <> 'manual_description'
+        OR media.manual_description = $6
+      )
+    FOR SHARE
     ON CONFLICT (
       media_file_id, source_type, embedding_type, chunk_index, provider, model
     )
@@ -115,11 +125,18 @@ export async function saveMemoryEmbedding(input: {
 }
 
 export async function findMediaNeedingEmbeddings(): Promise<
-  Array<{ id: string; user_id: string }>
+  Array<{ id: string; user_id: string; manual_description: string | null }>
 > {
-  const result = await pool.query<{ id: string; user_id: string }>(
+  const result = await pool.query<{
+    id: string;
+    user_id: string;
+    manual_description: string | null;
+  }>(
     `
-    SELECT DISTINCT candidates.id, candidates.user_id
+    SELECT DISTINCT
+      candidates.id,
+      candidates.user_id,
+      media.manual_description
     FROM (
       SELECT media.id, media.user_id
       FROM media_files media
@@ -141,6 +158,18 @@ export async function findMediaNeedingEmbeddings(): Promise<
           )
           OR image_embedding.id IS NULL
         )
+
+      UNION
+
+      SELECT media.id, media.user_id
+      FROM media_files media
+      LEFT JOIN memory_embeddings manual_embedding
+        ON manual_embedding.media_file_id = media.id
+       AND manual_embedding.user_id = media.user_id
+       AND manual_embedding.source_type = 'manual_description'
+       AND manual_embedding.status = 'completed'
+      WHERE NULLIF(BTRIM(media.manual_description), '') IS NOT NULL
+        AND manual_embedding.id IS NULL
 
       UNION
 
@@ -174,6 +203,9 @@ export async function findMediaNeedingEmbeddings(): Promise<
       WHERE media.video_processing_status = 'completed'
         AND embedding.id IS NULL
     ) candidates
+    INNER JOIN media_files media
+      ON media.id = candidates.id
+     AND media.user_id = candidates.user_id
     ORDER BY candidates.id
     `,
   );
@@ -189,6 +221,7 @@ export interface SemanticSearchResult {
   uploadedAt: Date;
   content: string | null;
   description?: string | null;
+  manualDescription?: string | null;
   labels?: unknown;
   embeddingType: EmbeddingType;
   sourceType?: EmbeddingSourceType;
@@ -234,6 +267,7 @@ export async function searchMemoriesByVector(input: {
     uploaded_at: Date;
     content: string | null;
     description: string | null;
+    manual_description: string | null;
     labels: unknown;
     embedding_type: EmbeddingType;
     source_type: EmbeddingSourceType;
@@ -249,6 +283,7 @@ export async function searchMemoriesByVector(input: {
       media.uploaded_at,
       memory.content,
       analysis.description,
+      media.manual_description,
       analysis.labels,
       memory.embedding_type,
       memory.source_type,
@@ -280,6 +315,7 @@ export async function searchMemoriesByVector(input: {
     uploadedAt: row.uploaded_at,
     content: row.content,
     description: row.description,
+    manualDescription: row.manual_description,
     labels: row.labels,
     embeddingType: row.embedding_type,
     sourceType: row.source_type,
@@ -294,6 +330,7 @@ export interface KeywordSearchResult {
   mimeType: string;
   uploadedAt: Date;
   description: string | null;
+  manualDescription: string | null;
   labels: unknown;
   rank: number;
   audioMatches: Array<{
@@ -339,6 +376,7 @@ export async function searchMemoriesByKeyword(input: {
     mime_type: string;
     uploaded_at: Date;
     description: string | null;
+    manual_description: string | null;
     labels: unknown;
     rank: number;
     audio_matches: KeywordSearchResult["audioMatches"];
@@ -353,6 +391,7 @@ export async function searchMemoriesByKeyword(input: {
         media.id AS media_id,
         ts_rank_cd(
           setweight(to_tsvector('english', COALESCE(analysis.description, '')), 'A') ||
+          setweight(to_tsvector('english', COALESCE(media.manual_description, '')), 'A') ||
           setweight(to_tsvector('english', COALESCE(analysis.labels::text, '')), 'B'),
           search_query.query
         ) AS rank,
@@ -364,7 +403,7 @@ export async function searchMemoriesByKeyword(input: {
         NULL::text AS frame_storage_key,
         NULL::uuid AS scene_id
       FROM media_files media
-      INNER JOIN media_analysis analysis
+      LEFT JOIN media_analysis analysis
         ON analysis.media_file_id = media.id
        AND analysis.status = 'completed'
       CROSS JOIN search_query
@@ -372,6 +411,7 @@ export async function searchMemoriesByKeyword(input: {
         AND search_query.query <> ''::tsquery
         AND (
           setweight(to_tsvector('english', COALESCE(analysis.description, '')), 'A') ||
+          setweight(to_tsvector('english', COALESCE(media.manual_description, '')), 'A') ||
           setweight(to_tsvector('english', COALESCE(analysis.labels::text, '')), 'B')
         ) @@ search_query.query
 
@@ -425,6 +465,7 @@ export async function searchMemoriesByKeyword(input: {
       media.mime_type,
       media.uploaded_at,
       analysis.description,
+      media.manual_description,
       analysis.labels,
       MAX(source_matches.rank) AS rank,
       COALESCE(
@@ -459,7 +500,7 @@ export async function searchMemoriesByKeyword(input: {
       ON analysis.media_file_id = media.id
      AND analysis.status = 'completed'
     GROUP BY media.id, media.filename, media.mime_type,
-             media.uploaded_at, analysis.description, analysis.labels
+             media.uploaded_at, analysis.description, media.manual_description, analysis.labels
     ORDER BY rank DESC, media.uploaded_at DESC
     LIMIT $3
     `,
@@ -472,6 +513,7 @@ export async function searchMemoriesByKeyword(input: {
     mimeType: row.mime_type,
     uploadedAt: row.uploaded_at,
     description: row.description,
+    manualDescription: row.manual_description,
     labels: row.labels,
     rank: Number(row.rank),
     audioMatches: row.audio_matches ?? [],
@@ -494,6 +536,7 @@ export interface StructuredSearchResult {
   mimeType: string;
   uploadedAt: Date;
   description: string | null;
+  manualDescription: string | null;
   labels: unknown;
 }
 
@@ -528,6 +571,7 @@ export async function searchMemoriesByMetadata(
     mime_type: string;
     uploaded_at: Date;
     description: string | null;
+    manual_description: string | null;
     labels: unknown;
   }>(
     `
@@ -537,6 +581,7 @@ export async function searchMemoriesByMetadata(
       media.mime_type,
       media.uploaded_at,
       analysis.description,
+      media.manual_description,
       analysis.labels
     FROM media_files media
     LEFT JOIN media_analysis analysis
@@ -545,7 +590,13 @@ export async function searchMemoriesByMetadata(
     WHERE media.user_id = $1
       AND ($2::timestamptz IS NULL OR media.uploaded_at >= $2)
       AND ($3::timestamptz IS NULL OR media.uploaded_at <= $3)
-      AND ($4::text IS NULL OR media.mime_type = $4)
+      AND (
+        $4::text IS NULL
+        OR CASE
+          WHEN RIGHT($4, 1) = '/' THEN media.mime_type LIKE $4 || '%'
+          ELSE media.mime_type = $4
+        END
+      )
       AND (
         $5::text IS NULL
         OR media.filename ILIKE '%' || $5 || '%'
@@ -569,6 +620,7 @@ export async function searchMemoriesByMetadata(
     mimeType: row.mime_type,
     uploadedAt: row.uploaded_at,
     description: row.description,
+    manualDescription: row.manual_description,
     labels: row.labels,
   }));
 }

@@ -4,6 +4,7 @@ export type MediaProcessingStatus = "pending" | "processing" | "completed" | "fa
 export interface AudioVideoRecord {
   id: string;
   filename: string;
+  manual_description: string | null;
   mime_type: string;
   file_size: number;
   duration_seconds: number | null;

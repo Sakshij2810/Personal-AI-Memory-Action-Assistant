@@ -103,17 +103,30 @@ describe("Memory embedding recovery integration tests", () => {
       [userId],
     );
 
-    for (const item of media.rows) {
-      const job = await embeddingQueue.getJob(`embedding-${item.id}`);
+    const jobs = await embeddingQueue.getJobs(
+      [
+        "waiting",
+        "active",
+        "delayed",
+        "waiting-children",
+        "paused",
+        "prioritized",
+        "completed",
+        "failed",
+      ],
+      0,
+      -1,
+    );
 
-      if (job && typeof job.remove === "function") {
-        try {
-          if ((await job.getState()) !== "active") {
-            await job.remove();
-          }
-        } catch {
-          // Ignore jobs that are no longer removable.
+    for (const job of jobs) {
+      if (!job.data || job.data.userId !== userId) continue;
+
+      try {
+        if ((await job.getState()) !== "active") {
+          await job.remove();
         }
+      } catch {
+        // Ignore jobs that are no longer removable.
       }
     }
 
@@ -208,6 +221,64 @@ describe("Memory embedding recovery integration tests", () => {
       { mediaId, userId },
       { jobId: `embedding-${mediaId}` },
     );
+  });
+
+  it("creates a distinct job for each manual-description revision", async () => {
+    const mediaId = await createAnalyzedMedia();
+    const genericJob = await createJob(mediaId);
+
+    const firstDescription = "Family celebration at home.";
+    const secondDescription = "Family celebrating a birthday in the garden.";
+
+    const firstHash = crypto
+      .createHash("sha256")
+      .update(firstDescription)
+      .digest("hex")
+      .slice(0, 24);
+
+    const secondHash = crypto
+      .createHash("sha256")
+      .update(secondDescription)
+      .digest("hex")
+      .slice(0, 24);
+
+    const firstJob = await enqueueEmbeddingJob(mediaId, userId, {
+      manualDescription: firstDescription,
+    });
+
+    const secondJob = await enqueueEmbeddingJob(mediaId, userId, {
+      manualDescription: secondDescription,
+    });
+
+    expect(firstJob.id).toBe(`embedding-${mediaId}-manual-${firstHash}`);
+    expect(secondJob.id).toBe(`embedding-${mediaId}-manual-${secondHash}`);
+    expect(firstJob.id).not.toBe(secondJob.id);
+
+    expect(await embeddingQueue.getJob(genericJob.id!)).toBeDefined();
+    expect(await embeddingQueue.getJob(firstJob.id!)).toBeDefined();
+    expect(await embeddingQueue.getJob(secondJob.id!)).toBeDefined();
+  });
+
+  it("does not enqueue a generic job while the current manual-description revision job is pending", async () => {
+    const mediaId = await createAnalyzedMedia();
+    const manualDescription = "A handwritten description of this photograph.";
+
+    await pool.query(
+      `UPDATE media_files
+       SET manual_description = $1
+       WHERE id = $2 AND user_id = $3`,
+      [manualDescription, mediaId, userId],
+    );
+
+    const revisionJob = await enqueueEmbeddingJob(mediaId, userId, {
+      manualDescription,
+    });
+
+    await recoverUnqueuedEmbeddingJobs();
+
+    expect(revisionJob.id).toContain(`embedding-${mediaId}-manual-`);
+    expect(await revisionJob.getState()).toBe("waiting");
+    expect(await embeddingQueue.getJob(`embedding-${mediaId}`)).toBeUndefined();
   });
 
   it("does not enqueue media whose analysis is not completed", async () => {
