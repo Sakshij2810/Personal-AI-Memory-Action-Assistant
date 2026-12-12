@@ -571,7 +571,65 @@ React, TypeScript, Gemini Live API, Node.js, Express, LangGraph and the existing
 
 # PART B — CURRENT DEVELOPMENT PRIORITY
 
-# Phase 10 — Beta Launch, S3 Storage & Admin Dashboard
+# Phase 10 — Retrieval Improvements & System Stabilization
+
+**Status:** In Progress  
+**Level:** Advanced  
+**Primary outcome:** Stabilize multimodal memory retrieval, People Directory integration, Voice Agent reliability, and media/document upload workflows before Beta Launch.
+
+## What Was Built
+
+Improved the existing memory retrieval architecture with person-aware search, relationship resolution, conversation-context isolation, and complete person-photo evidence retrieval.
+
+Also fixed an embedding queue recovery race condition and strengthened automated regression coverage.
+
+## Completed Capabilities
+
+- [x] Implemented person-aware memory retrieval.
+- [x] Integrated People Directory resolution into the retrieval graph.
+- [x] Added relationship-based person resolution.
+- [x] Added person-constrained retrieval across supported search methods.
+- [x] Separated the latest user query from conversation history for person resolution.
+- [x] Fixed stale embedding queue recovery cleanup.
+- [x] Improved person-only retrieval to preserve all associated photo evidence.
+- [x] Verified retrieval of all 12 Ruchika-associated photos through the live UI.
+- [x] Verified retrieval of all 8 Prerana-associated photos through the live UI.
+- [x] Added regression tests for person retrieval and conversation-history isolation.
+- [x] Passed the complete backend test suite (57 files, 557 tests).
+
+## Remaining Work
+
+- [ ] Fix relationship aliases for nana, nani, mama, father, and self.
+- [ ] Complete person-and-event combined retrieval.
+- [ ] Improve conversational follow-up and pronoun resolution.
+- [ ] Improve event phrase normalization and retrieval consistency.
+- [ ] Complete manual-description and filename retrieval validation.
+- [ ] Improve numeric and multi-record database retrieval.
+- [ ] Stabilize Voice Agent diagnostics and new-user flows.
+- [ ] Validate audio/video upload workflows.
+- [ ] Fix PDF processing and enforce PDF-only validation.
+- [ ] Complete frontend/backend regression testing and production builds.
+
+## Technologies Used
+
+React, TypeScript, Node.js, Express, PostgreSQL, Redis, BullMQ, LangGraph, Gemini, vector search, and the existing MemoSphereAI retrieval infrastructure.
+
+## Definition of Done
+
+- [ ] Multimodal retrieval returns complete and relevant results.
+- [ ] People Directory names and relationships resolve reliably.
+- [ ] Person-and-event searches work correctly.
+- [ ] Conversational follow-ups resolve references when unambiguous.
+- [ ] Voice Agent works reliably for new and existing users.
+- [ ] Audio/video uploads and PDF processing are validated.
+- [ ] Backend/frontend tests and production builds pass.
+- [ ] Database migrations, indexes, and user isolation are validated.
+
+**Deliverable:** A stable multimodal personal memory assistant with reliable retrieval, People Directory integration, and validated voice and upload workflows.
+
+---
+
+# Phase 11 — Beta Launch, S3 Storage & Admin Dashboard
 
 **Status:** In Progress  
 **Level:** Advanced  
