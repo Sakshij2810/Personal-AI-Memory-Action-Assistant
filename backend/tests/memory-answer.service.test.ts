@@ -193,6 +193,48 @@ describe("answerMemoryQuestion conversation context", () => {
     expect(mocks.retrieve).not.toHaveBeenCalled();
   });
 
+  it("returns every confirmed person photo without Gemini citation filtering", async () => {
+    const personPhotos = Array.from({ length: 12 }, (_, index) => ({
+      mediaId: `person-photo-${index + 1}`,
+      filename: `family-${index + 1}.jpg`,
+      mimeType: "image/jpeg",
+      uploadedAt: new Date("2026-12-01T10:00:00.000Z"),
+      description: "A family photo.",
+      manualDescription: null,
+      labels: [],
+      score: 0,
+      sources: ["person"],
+      ranks: {},
+      documentMatches: [],
+      audioMatches: [],
+      videoMatches: [],
+    }));
+
+    mocks.retrieve.mockResolvedValue(personPhotos);
+
+    mocks.structuredInvoke.mockResolvedValue({
+      answer: "I found one photo.",
+      citedMediaIds: ["person-photo-1"],
+      uncertainty: "",
+    });
+
+    const result = await answerMemoryQuestion({
+      userId: "user-123",
+      query: "Show me all photos of Ruchika",
+    });
+
+    expect(result.evidence).toHaveLength(12);
+    expect(result.evidence.map((item) => item.mediaId)).toEqual(
+      personPhotos.map((item) => item.mediaId),
+    );
+    expect(result.answer).toBe(
+      "I found 12 photos associated with the person you asked about.",
+    );
+    expect(result.uncertainty).toBeNull();
+    expect(mocks.toolInvoke).not.toHaveBeenCalled();
+    expect(mocks.structuredInvoke).not.toHaveBeenCalled();
+  });
+
   it("keeps semantic video questions on the normal retrieval path", async () => {
     await answerMemoryQuestion({
       userId: "user-123",

@@ -109,6 +109,21 @@ export async function answerMemoryQuestion(
     };
   }
 
+  const isPersonOnlyResult = memories.every((memory) =>
+    memory.sources.includes("person"),
+  );
+
+  if (isPersonOnlyResult) {
+    const evidence = memories.map(toEvidence);
+    const count = evidence.length;
+
+    return {
+      answer: `I found ${count} photo${count === 1 ? "" : "s"} associated with the person you asked about.`,
+      evidence,
+      uncertainty: null,
+    };
+  }
+
   const memoryTools = createMemoryTools(input.userId);
   const toolCallingModel = model.bindTools(memoryTools);
 

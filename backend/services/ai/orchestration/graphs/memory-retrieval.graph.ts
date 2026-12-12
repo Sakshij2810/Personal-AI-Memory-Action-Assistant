@@ -53,7 +53,10 @@ const RetrievalState = Annotation.Root({
 const retrievalGraph = new StateGraph(RetrievalState)
   .addNode("resolvePerson", async (state) => {
     if (state.personId) {
-      return { searchQuery: state.query };
+      return {
+        searchQuery: state.query,
+        ...(state.query.trim() ? {} : { limit: 50 }),
+      };
     }
 
     const { people } = await getPeopleForUser(state.userId);
@@ -70,6 +73,7 @@ const retrievalGraph = new StateGraph(RetrievalState)
       return {
         personId: resolution.personId,
         searchQuery: resolution.remainingQuery,
+        ...(resolution.remainingQuery.trim() ? {} : { limit: 50 }),
       };
     }
 
