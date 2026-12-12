@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { retrieveMemoriesWithGraph } from "../services/ai/orchestration/graphs/memory-retrieval.graph.js";
+import { PersonQueryAmbiguityError } from "../services/faces/person-query-resolver.service.js";
 import { answerMemoryQuestion } from "../services/ai/rag/generation/memory-answer.service.js";
 import {
   saveConversationTurn,
@@ -96,6 +97,15 @@ export const searchMemories = async (req: Request, res: Response) => {
       results,
     });
   } catch (error) {
+    if (error instanceof PersonQueryAmbiguityError) {
+      return res.status(409).json({
+        success: false,
+        code: "AMBIGUOUS_PERSON",
+        message: "More than one person matches this request. Please specify a name.",
+        personNames: error.personNames,
+      });
+    }
+
     console.error("Memory search error:", error);
     return res.status(500).json({
       success: false,
@@ -169,6 +179,15 @@ export const answerMemory = async (req: Request, res: Response) => {
       ...result,
     });
   } catch (error) {
+    if (error instanceof PersonQueryAmbiguityError) {
+      return res.status(409).json({
+        success: false,
+        code: "AMBIGUOUS_PERSON",
+        message: "More than one person matches this request. Please specify a name.",
+        personNames: error.personNames,
+      });
+    }
+
     console.error("Memory answer error:", error);
     return res.status(500).json({
       success: false,

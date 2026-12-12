@@ -1,7 +1,7 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 import pool from "../../../../config/db.js";
-import { hybridMemorySearch } from "../../rag/retrieval/hybrid/memory-search.service.js";
+import { retrieveMemoriesWithGraph } from "../../orchestration/graphs/memory-retrieval.graph.js";
 import { getDocumentPages, getDocumentExtractedFields } from "../../../documents/document.repository.js";
 
 export function createMemoryTools(userId: string) {
@@ -9,7 +9,7 @@ export function createMemoryTools(userId: string) {
 
   const searchMemoriesTool = tool(
     async ({ query, limit }) => {
-      const results = await hybridMemorySearch({
+      const results = await retrieveMemoriesWithGraph({
         userId,
         query,
         limit,

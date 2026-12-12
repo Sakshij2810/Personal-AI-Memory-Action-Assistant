@@ -6,6 +6,12 @@ import {
   type HybridMemorySearchResult,
 } from "../../rag/retrieval/hybrid/memory-search.service.js";
 
+import { getPeopleForUser } from "../../../faces/people.repository.js";
+import {
+  PersonQueryAmbiguityError,
+  resolvePersonMention,
+} from "../../../faces/person-query-resolver.service.js";
+
 import {
   extractQueryIntent,
   type QueryIntent,
@@ -22,6 +28,14 @@ const RetrievalState = Annotation.Root({
     reducer: (_, value) => value,
     default: () => undefined,
   }),
+  personId: Annotation<string | null>({
+    reducer: (_, value) => value,
+    default: () => null,
+  }),
+  searchQuery: Annotation<string>({
+    reducer: (_, value) => value,
+    default: () => "",
+  }),
   intent: Annotation<QueryIntent | null>({
     reducer: (_, value) => value,
     default: () => null,
@@ -33,30 +47,55 @@ const RetrievalState = Annotation.Root({
 });
 
 const retrievalGraph = new StateGraph(RetrievalState)
-  .addNode("extractIntent", async (state) => ({
-    intent: await extractQueryIntent(state.query),
-  }))
-  .addNode("retrieveMemories", async (state) => {
-    if (!state.intent) {
-      throw new Error("Query intent extraction failed.");
+  .addNode("resolvePerson", async (state) => {
+    if (state.personId) {
+      return { searchQuery: state.query };
     }
 
+    const { people } = await getPeopleForUser(state.userId);
+    const resolution = resolvePersonMention(state.query, people);
+
+    if (resolution.status === "ambiguous") {
+      throw new PersonQueryAmbiguityError(resolution.personNames);
+    }
+
+    if (resolution.status === "resolved") {
+      return {
+        personId: resolution.personId,
+        searchQuery: resolution.remainingQuery,
+      };
+    }
+
+    return { searchQuery: state.query };
+  })
+  .addNode("extractIntent", async (state) => {
+    if (!state.searchQuery.trim()) {
+      return { intent: null };
+    }
+
+    return {
+      intent: await extractQueryIntent(state.searchQuery),
+    };
+  })
+  .addNode("retrieveMemories", async (state) => {
     const intent = state.intent;
 
     return {
       results: await hybridMemorySearch({
         userId: state.userId,
-        query: intent.searchQuery,
+        query: intent?.searchQuery ?? "",
+        personId: state.personId ?? undefined,
         limit: state.limit,
         minSimilarity: state.minSimilarity,
-        fromDate: intent.fromDate ? new Date(intent.fromDate) : undefined,
-        toDate: intent.toDate ? new Date(intent.toDate) : undefined,
-        mimeType: intent.mimeType ?? undefined,
-        filename: intent.filename ?? undefined,
+        fromDate: intent?.fromDate ? new Date(intent.fromDate) : undefined,
+        toDate: intent?.toDate ? new Date(intent.toDate) : undefined,
+        mimeType: intent?.mimeType ?? undefined,
+        filename: intent?.filename ?? undefined,
       }),
     };
   })
-  .addEdge(START, "extractIntent")
+  .addEdge(START, "resolvePerson")
+  .addEdge("resolvePerson", "extractIntent")
   .addEdge("extractIntent", "retrieveMemories")
   .addEdge("retrieveMemories", END)
   .compile();
@@ -69,6 +108,7 @@ export async function retrieveMemoriesWithGraph(
     query: input.query,
     limit: input.limit ?? 10,
     minSimilarity: input.minSimilarity,
+    personId: input.personId ?? null,
   });
 
   return state.results;

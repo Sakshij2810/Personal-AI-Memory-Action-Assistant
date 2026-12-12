@@ -7,6 +7,7 @@ vi.mock("../services/ai/orchestration/graphs/memory-retrieval.graph.js", () => (
 
 import { retrieveMemoriesWithGraph } from "../services/ai/orchestration/graphs/memory-retrieval.graph.js";
 import { searchMemories } from "../controllers/memory.controller.js";
+import { PersonQueryAmbiguityError } from "../services/faces/person-query-resolver.service.js";
 
 const app = express();
 app.use(express.json());
@@ -107,6 +108,22 @@ describe("Memory search controller", () => {
 
     expect(response.status).toBe(400);
     expect(retrieveMemoriesWithGraph).not.toHaveBeenCalled();
+  });
+
+  it("returns a clarification response when a person mention is ambiguous", async () => {
+    vi.mocked(retrieveMemoriesWithGraph).mockRejectedValue(
+      new PersonQueryAmbiguityError(["Aarati Jadhav", "Sunita Jadhav"]),
+    );
+
+    server = app.listen(0);
+    const response = await request({ query: "Show me photos of my mom" });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: "AMBIGUOUS_PERSON",
+      personNames: ["Aarati Jadhav", "Sunita Jadhav"],
+    });
   });
 
   it("returns 500 when hybrid search fails", async () => {

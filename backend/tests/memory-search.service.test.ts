@@ -8,12 +8,14 @@ vi.mock("../services/ai/rag/vector-store/embedding.repository.js", () => ({
   searchMemoriesByVector: vi.fn(),
   searchMemoriesByKeyword: vi.fn(),
   searchMemoriesByMetadata: vi.fn(),
+  searchMemoriesByPerson: vi.fn(),
 }));
 
 import { generateQueryEmbedding } from "../services/ai/rag/embeddings/embedding.service.js";
 import {
   searchMemoriesByKeyword,
   searchMemoriesByMetadata,
+  searchMemoriesByPerson,
   searchMemoriesByVector,
 } from "../services/ai/rag/vector-store/embedding.repository.js";
 import {
@@ -408,6 +410,130 @@ describe("Semantic memory search service", () => {
       manualDescription: "A family birthday",
     });
     expect(results[0].sources).toContain("structured");
+  });
+
+
+  it("passes person ID into every hybrid retrieval strategy", async () => {
+    const date = new Date("2026-12-01T10:00:00Z");
+
+    vi.mocked(generateQueryEmbedding).mockResolvedValue(mockEmbedding);
+    vi.mocked(searchMemoriesByVector).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByMetadata).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByKeyword).mockResolvedValue([
+      {
+        mediaId: "person-media",
+        filename: "person-media.jpg",
+        mimeType: "image/jpeg",
+        uploadedAt: date,
+        description: "Birthday celebration",
+        manualDescription: null,
+        labels: [],
+        rank: 1,
+        audioMatches: [],
+        videoMatches: [],
+      },
+    ]);
+
+    const results = await hybridMemorySearch({
+      userId: "user-123",
+      query: "birthday",
+      personId: "person-123",
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0].mediaId).toBe("person-media");
+    expect(results[0].sources).toContain("keyword");
+
+    expect(searchMemoriesByKeyword).toHaveBeenCalledWith({
+      userId: "user-123",
+      query: "birthday",
+      limit: 50,
+      personId: "person-123",
+    });
+
+    expect(searchMemoriesByMetadata).toHaveBeenCalledWith({
+      userId: "user-123",
+      fromDate: undefined,
+      toDate: undefined,
+      mimeType: undefined,
+      filename: undefined,
+      limit: 50,
+      personId: "person-123",
+    });
+
+    expect(searchMemoriesByVector).toHaveBeenCalledWith({
+      userId: "user-123",
+      embedding: mockEmbedding.values,
+      limit: 50,
+      minSimilarity: undefined,
+      personId: "person-123",
+    });
+
+    expect(searchMemoriesByPerson).not.toHaveBeenCalled();
+  });
+
+  it("returns no results when person-constrained retrieval finds no matches", async () => {
+    vi.mocked(generateQueryEmbedding).mockResolvedValue(mockEmbedding);
+    vi.mocked(searchMemoriesByVector).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByKeyword).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByMetadata).mockResolvedValue([]);
+
+    const results = await hybridMemorySearch({
+      userId: "user-123",
+      query: "birthday",
+      personId: "person-123",
+    });
+
+    expect(results).toEqual([]);
+    expect(searchMemoriesByPerson).not.toHaveBeenCalled();
+  });
+
+  it("forwards metadata and person filters to hybrid retrieval strategies", async () => {
+    const fromDate = new Date("2026-11-01T00:00:00Z");
+    const toDate = new Date("2026-12-01T23:59:59Z");
+
+    vi.mocked(generateQueryEmbedding).mockResolvedValue(mockEmbedding);
+    vi.mocked(searchMemoriesByVector).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByKeyword).mockResolvedValue([]);
+    vi.mocked(searchMemoriesByMetadata).mockResolvedValue([]);
+
+    await hybridMemorySearch({
+      userId: "user-123",
+      query: "birthday",
+      personId: "person-123",
+      fromDate,
+      toDate,
+      mimeType: "image/",
+      filename: "birthday",
+      limit: 5,
+    });
+
+    expect(searchMemoriesByKeyword).toHaveBeenCalledWith({
+      userId: "user-123",
+      query: "birthday",
+      limit: 50,
+      personId: "person-123",
+    });
+
+    expect(searchMemoriesByMetadata).toHaveBeenCalledWith({
+      userId: "user-123",
+      fromDate,
+      toDate,
+      mimeType: "image/",
+      filename: "birthday",
+      limit: 50,
+      personId: "person-123",
+    });
+
+    expect(searchMemoriesByVector).toHaveBeenCalledWith({
+      userId: "user-123",
+      embedding: mockEmbedding.values,
+      limit: 50,
+      minSimilarity: undefined,
+      personId: "person-123",
+    });
+
+    expect(searchMemoriesByPerson).not.toHaveBeenCalled();
   });
 
   it("rejects empty hybrid search queries", async () => {

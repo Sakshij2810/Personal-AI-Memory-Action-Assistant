@@ -27,6 +27,7 @@ import {
 describe("Memory embedding repository integration tests", () => {
   let userId: string;
   let mediaId: string;
+  let foreignUserIds: string[] = [];
 
   const createEmbedding = (hash: string) => ({
     values: Array.from({ length: 768 }, (_, index) => index / 768),
@@ -36,11 +37,82 @@ describe("Memory embedding repository integration tests", () => {
     dimensions: 768 as const,
   });
 
+  const createPersonAssociation = async (
+    targetMediaId: string,
+    name: string,
+    ownerUserId: string = userId,
+  ): Promise<string> => {
+    const personResult = await pool.query(
+      `INSERT INTO people (user_id, name)
+       VALUES ($1, $2) RETURNING id`,
+      [ownerUserId, name],
+    );
+    const personId = personResult.rows[0].id;
+
+    const faceEmbedding = Array.from(
+      { length: 128 },
+      (_, index) => (index + 1) / 128,
+    );
+
+    const faceResult = await pool.query(
+      `INSERT INTO detected_faces (
+         media_file_id, face_number, bounding_box,
+         detection_confidence, embedding, crop_key
+       )
+       VALUES ($1, 1, $2::jsonb, 0.95, $3::vector, $4)
+       RETURNING id`,
+      [
+        targetMediaId,
+        JSON.stringify({ x: 10, y: 20, width: 100, height: 100 }),
+        `[${faceEmbedding.join(",")}]`,
+        `${crypto.randomUUID()}.webp`,
+      ],
+    );
+
+    await pool.query(
+      `INSERT INTO person_faces (person_id, face_id)
+       VALUES ($1, $2)`,
+      [personId, faceResult.rows[0].id],
+    );
+
+    return personId;
+  };
+
+  const createUnassignedBirthdayMedia = async (): Promise<string> => {
+    const uid = crypto.randomUUID();
+    const media = await pool.query(
+      `INSERT INTO media_files
+       (user_id, filename, storage_key, mime_type, file_size)
+       VALUES ($1, $2, $3, 'image/jpeg', 1024)
+       RETURNING id`,
+      [userId, `unassigned-${uid}.jpg`, `${uid}.jpg`],
+    );
+    const unassignedMediaId = media.rows[0].id;
+
+    await createAnalysisRecord(
+      unassignedMediaId,
+      "gemini",
+      "gemini-3.5-flash-lite",
+    );
+    await updateAnalysisResult(
+      unassignedMediaId,
+      {
+        description: "A family celebrating a birthday indoors.",
+        labels: [{ name: "birthday", confidence: 0.95 }],
+      },
+      "gemini",
+      "gemini-3.5-flash-lite",
+    );
+
+    return unassignedMediaId;
+  };
+
   beforeAll(async () => {
     await assertTestDatabase();
   });
 
   beforeEach(async () => {
+    foreignUserIds = [];
     const uid = `embedding-test-${crypto.randomUUID()}`;
 
     const user = await pool.query(
@@ -75,10 +147,74 @@ describe("Memory embedding repository integration tests", () => {
 
   afterEach(async () => {
     await pool.query("DELETE FROM users WHERE id = $1", [userId]);
+
+    for (const foreignUserId of foreignUserIds) {
+      await pool.query("DELETE FROM users WHERE id = $1", [foreignUserId]);
+    }
   });
 
   afterAll(async () => {
     await pool.end();
+  });
+
+  it("rejects cross-user person-face associations in every retrieval strategy", async () => {
+    const uid = `embedding-foreign-${crypto.randomUUID()}`;
+    const foreignUser = await pool.query(
+      `INSERT INTO users (firebase_uid, email, display_name)
+       VALUES ($1, $2, $3) RETURNING id`,
+      [uid, `${uid}@example.com`, "Foreign Embedding Test"],
+    );
+
+    const foreignUserId = foreignUser.rows[0].id;
+    foreignUserIds.push(foreignUserId);
+
+    // Deliberately associate this user's detected face with another
+    // user's person. Retrieval must reject this inconsistent association.
+    const foreignPersonId = await createPersonAssociation(
+      mediaId,
+      "Foreign Person",
+      foreignUserId,
+    );
+
+    const values = Array(768).fill(0);
+    values[0] = 1;
+
+    await saveMemoryEmbedding({
+      userId,
+      mediaId,
+      type: "text",
+      content: "A family celebrating a birthday indoors.",
+      embedding: {
+        ...createEmbedding("x"),
+        values,
+      },
+    });
+
+    const [vectorResults, keywordResults, metadataResults] =
+      await Promise.all([
+        searchMemoriesByVector({
+          userId,
+          embedding: values,
+          limit: 10,
+          minSimilarity: 0.9,
+          personId: foreignPersonId,
+        }),
+        searchMemoriesByKeyword({
+          userId,
+          query: "birthday celebration",
+          limit: 10,
+          personId: foreignPersonId,
+        }),
+        searchMemoriesByMetadata({
+          userId,
+          personId: foreignPersonId,
+          limit: 10,
+        }),
+      ]);
+
+    expect(vectorResults).toHaveLength(0);
+    expect(keywordResults).toHaveLength(0);
+    expect(metadataResults).toHaveLength(0);
   });
 
   it("saves a text embedding", async () => {
@@ -427,6 +563,40 @@ describe("Memory embedding repository integration tests", () => {
     expect(pending.some((item) => item.id === videoId)).toBe(false);
   });
 
+  it("restricts vector search to media associated with the confirmed person", async () => {
+    const personId = await createPersonAssociation(mediaId, "Alice");
+    const unassignedMediaId = await createUnassignedBirthdayMedia();
+
+    const values = Array(768).fill(0);
+    values[0] = 1;
+
+    for (const [targetMediaId, hash] of [
+      [mediaId, "v"],
+      [unassignedMediaId, "w"],
+    ] as const) {
+      await saveMemoryEmbedding({
+        userId,
+        mediaId: targetMediaId,
+        type: "text",
+        content: "A family celebrating a birthday indoors.",
+        embedding: {
+          ...createEmbedding(hash),
+          values,
+        },
+      });
+    }
+
+    const results = await searchMemoriesByVector({
+      userId,
+      embedding: values,
+      minSimilarity: 0.9,
+      personId,
+    });
+
+    expect(results.map((result) => result.mediaId)).toEqual([mediaId]);
+    expect(results.some((result) => result.mediaId === unassignedMediaId)).toBe(false);
+  });
+
   it("returns semantically similar memories", async () => {
     const values = Array(768).fill(0);
     values[0] = 1;
@@ -591,6 +761,22 @@ describe("Memory embedding repository integration tests", () => {
         limit: 100,
       }),
     ).rejects.toThrow("between 1 and 50");
+  });
+
+  it("restricts keyword search to media associated with the confirmed person", async () => {
+    const personId = await createPersonAssociation(mediaId, "Alice");
+    const unassignedMediaId = await createUnassignedBirthdayMedia();
+
+    const results = await searchMemoriesByKeyword({
+      userId,
+      query: "birthday celebration",
+      limit: 10,
+      personId,
+    });
+
+    expect(results.map((result) => result.mediaId)).toContain(mediaId);
+    expect(results.some((result) => result.mediaId === unassignedMediaId)).toBe(false);
+    expect(results.every((result) => result.mediaId === mediaId)).toBe(true);
   });
 
   it("returns keyword-matched memories from descriptions and labels", async () => {
@@ -788,6 +974,20 @@ describe("Memory embedding repository integration tests", () => {
         limit: 100,
       }),
     ).rejects.toThrow("between 1 and 50");
+  });
+
+  it("restricts metadata search to media associated with the confirmed person", async () => {
+    const personId = await createPersonAssociation(mediaId, "Alice");
+    const unassignedMediaId = await createUnassignedBirthdayMedia();
+
+    const results = await searchMemoriesByMetadata({
+      userId,
+      personId,
+      limit: 50,
+    });
+
+    expect(results.map((result) => result.mediaId)).toEqual([mediaId]);
+    expect(results.some((result) => result.mediaId === unassignedMediaId)).toBe(false);
   });
 
   it("filters memories by MIME type", async () => {

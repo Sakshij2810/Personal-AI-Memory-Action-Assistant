@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { query, getDocumentPages, getDocumentExtractedFields, hybridMemorySearch } =
+const { query, getDocumentPages, getDocumentExtractedFields, retrieveMemoriesWithGraph } =
   vi.hoisted(() => ({
     query: vi.fn(),
     getDocumentPages: vi.fn(),
     getDocumentExtractedFields: vi.fn(),
-    hybridMemorySearch: vi.fn(),
+    retrieveMemoriesWithGraph: vi.fn(),
   }));
 
 vi.mock("../config/db.js", () => ({
@@ -17,8 +17,8 @@ vi.mock("../services/documents/document.repository.js", () => ({
   getDocumentExtractedFields,
 }));
 
-vi.mock("../services/ai/rag/retrieval/hybrid/memory-search.service.js", () => ({
-  hybridMemorySearch,
+vi.mock("../services/ai/orchestration/graphs/memory-retrieval.graph.js", () => ({
+  retrieveMemoriesWithGraph,
 }));
 
 import { createMemoryTools } from "../services/ai/tools/memory/memory-tools.service.js";
@@ -46,12 +46,40 @@ function mediaRow(mimeType: string) {
   };
 }
 
+
+describe("search_memories graph integration", () => {
+  beforeEach(() => {
+    retrieveMemoriesWithGraph.mockReset();
+  });
+
+  it("routes searches through the retrieval graph with authenticated user context", async () => {
+    retrieveMemoriesWithGraph.mockResolvedValue([]);
+
+    const searchTool = createMemoryTools(USER_ID)[0];
+    const invoke = searchTool.invoke as (
+      input: { query: string; limit: number },
+    ) => Promise<string>;
+
+    const result = await invoke.call(searchTool, {
+      query: "photos of Mom",
+      limit: 5,
+    });
+
+    expect(result).toBe("[]");
+    expect(retrieveMemoriesWithGraph).toHaveBeenCalledWith({
+      userId: USER_ID,
+      query: "photos of Mom",
+      limit: 5,
+    });
+  });
+});
+
 describe("get_media_details audio and video support", () => {
   beforeEach(() => {
     query.mockReset();
     getDocumentPages.mockReset();
     getDocumentExtractedFields.mockReset();
-    hybridMemorySearch.mockReset();
+    retrieveMemoriesWithGraph.mockReset();
   });
 
   it("requires an authenticated user", () => {

@@ -40,6 +40,7 @@ export async function semanticMemorySearch(
 import {
   searchMemoriesByKeyword,
   searchMemoriesByMetadata,
+  searchMemoriesByPerson,
   type KeywordSearchResult,
   type StructuredSearchResult,
 } from "../../vector-store/embedding.repository.js";
@@ -269,16 +270,13 @@ export interface HybridMemorySearchInput {
   toDate?: Date;
   mimeType?: string;
   filename?: string;
+  personId?: string;
 }
 
 export async function hybridMemorySearch(
   input: HybridMemorySearchInput,
 ): Promise<HybridMemorySearchResult[]> {
   const query = input.query.trim();
-
-  if (!query) {
-    throw new Error("Search query cannot be empty.");
-  }
 
   if (!input.userId) {
     throw new Error("userId is required for memory search.");
@@ -290,13 +288,52 @@ export async function hybridMemorySearch(
     throw new Error("Search limit must be between 1 and 50.");
   }
 
+  if (!query && !input.personId) {
+    throw new Error("Search query cannot be empty.");
+  }
+
+  // A person-only query uses the person's confirmed face associations.
+  // No text embedding or keyword query is necessary.
+  if (!query && input.personId) {
+    const personResults = await searchMemoriesByPerson({
+      userId: input.userId,
+      personId: input.personId,
+      fromDate: input.fromDate,
+      toDate: input.toDate,
+      mimeType: input.mimeType,
+      filename: input.filename,
+      limit,
+    });
+
+    return personResults.map((item) => ({
+      mediaId: item.mediaId,
+      filename: item.filename,
+      mimeType: item.mimeType,
+      uploadedAt: item.uploadedAt,
+      description: item.description,
+      manualDescription: item.manualDescription,
+      labels: item.labels,
+      score: 0,
+      sources: ["person"],
+      ranks: {},
+      documentMatches: [],
+      audioMatches: [],
+      videoMatches: [],
+    }));
+  }
+
+  // Broaden candidates before strict person filtering to reduce false negatives.
+  // Non-person searches retain their existing candidate limit.
+  const candidateLimit = input.personId ? 50 : limit;
+
   const [queryEmbedding, keywordResults, structuredResults] = await Promise.all(
     [
       generateQueryEmbedding(query),
       searchMemoriesByKeyword({
         userId: input.userId,
         query,
-        limit,
+        limit: candidateLimit,
+        personId: input.personId,
       }),
       searchMemoriesByMetadata({
         userId: input.userId,
@@ -304,7 +341,8 @@ export async function hybridMemorySearch(
         toDate: input.toDate,
         mimeType: input.mimeType,
         filename: input.filename,
-        limit,
+        limit: candidateLimit,
+        personId: input.personId,
       }),
     ],
   );
@@ -312,8 +350,9 @@ export async function hybridMemorySearch(
   const semanticResults = await searchMemoriesByVector({
     userId: input.userId,
     embedding: queryEmbedding.values,
-    limit,
+    limit: candidateLimit,
     minSimilarity: input.minSimilarity,
+    personId: input.personId,
   });
 
   const hasMetadataFilters = Boolean(

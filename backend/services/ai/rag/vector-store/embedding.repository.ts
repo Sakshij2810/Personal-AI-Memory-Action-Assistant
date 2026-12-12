@@ -234,8 +234,15 @@ export async function searchMemoriesByVector(input: {
   embedding: number[];
   limit?: number;
   minSimilarity?: number;
+  personId?: string;
 }): Promise<SemanticSearchResult[]> {
-  const { userId, embedding, limit = 10, minSimilarity = 0.35 } = input;
+  const {
+    userId,
+    embedding,
+    limit = 10,
+    minSimilarity = 0.35,
+    personId,
+  } = input;
 
   if (!userId) {
     throw new Error("userId is required for memory search.");
@@ -301,10 +308,23 @@ export async function searchMemoriesByVector(input: {
       AND memory.embedding IS NOT NULL
       AND memory.model = 'gemini-embedding-2'
       AND 1 - (memory.embedding <=> $2::vector) >= $3
+      AND (
+        $5::uuid IS NULL OR EXISTS (
+          SELECT 1
+          FROM person_faces person_face
+          INNER JOIN detected_faces face
+            ON face.id = person_face.face_id
+          INNER JOIN people person
+            ON person.id = person_face.person_id
+          WHERE person.id = $5::uuid
+            AND person.user_id = media.user_id
+            AND face.media_file_id = media.id
+        )
+      )
     ORDER BY memory.embedding <=> $2::vector
     LIMIT $4
     `,
-    [userId, vector, minSimilarity, limit],
+    [userId, vector, minSimilarity, limit, personId ?? null],
   );
 
   return result.rows.map((row) => ({
@@ -353,8 +373,9 @@ export async function searchMemoriesByKeyword(input: {
   userId: string;
   query: string;
   limit?: number;
+  personId?: string;
 }): Promise<KeywordSearchResult[]> {
-  const { userId, query, limit = 10 } = input;
+  const { userId, query, limit = 10, personId } = input;
 
   if (!userId) {
     throw new Error("userId is required for memory search.");
@@ -499,12 +520,25 @@ export async function searchMemoriesByKeyword(input: {
     LEFT JOIN media_analysis analysis
       ON analysis.media_file_id = media.id
      AND analysis.status = 'completed'
+    WHERE (
+      $3::uuid IS NULL OR EXISTS (
+        SELECT 1
+        FROM person_faces person_face
+        INNER JOIN detected_faces face
+          ON face.id = person_face.face_id
+        INNER JOIN people person
+          ON person.id = person_face.person_id
+        WHERE person.id = $3::uuid
+          AND person.user_id = media.user_id
+          AND face.media_file_id = media.id
+      )
+    )
     GROUP BY media.id, media.filename, media.mime_type,
              media.uploaded_at, analysis.description, media.manual_description, analysis.labels
     ORDER BY rank DESC, media.uploaded_at DESC
-    LIMIT $3
+    LIMIT $4
     `,
-    [userId, normalizedQuery, limit],
+    [userId, normalizedQuery, personId ?? null, limit],
   );
 
   return result.rows.map((row) => ({
@@ -528,6 +562,7 @@ export interface StructuredMemoryFilters {
   mimeType?: string;
   filename?: string;
   limit?: number;
+  personId?: string;
 }
 
 export interface StructuredSearchResult {
@@ -543,7 +578,15 @@ export interface StructuredSearchResult {
 export async function searchMemoriesByMetadata(
   filters: StructuredMemoryFilters,
 ): Promise<StructuredSearchResult[]> {
-  const { userId, fromDate, toDate, mimeType, filename, limit = 10 } = filters;
+  const {
+    userId,
+    fromDate,
+    toDate,
+    mimeType,
+    filename,
+    limit = 10,
+    personId,
+  } = filters;
 
   if (!userId) {
     throw new Error("userId is required for memory search.");
@@ -601,10 +644,117 @@ export async function searchMemoriesByMetadata(
         $5::text IS NULL
         OR media.filename ILIKE '%' || $5 || '%'
       )
+      AND (
+        $6::uuid IS NULL OR EXISTS (
+          SELECT 1
+          FROM person_faces person_face
+          INNER JOIN detected_faces face
+            ON face.id = person_face.face_id
+          INNER JOIN people person
+            ON person.id = person_face.person_id
+          WHERE person.id = $6::uuid
+            AND person.user_id = media.user_id
+            AND face.media_file_id = media.id
+        )
+      )
     ORDER BY media.uploaded_at DESC
-    LIMIT $6
+    LIMIT $7
     `,
     [
+      userId,
+      fromDate ?? null,
+      toDate ?? null,
+      mimeType?.trim() || null,
+      filename?.trim() || null,
+      personId ?? null,
+      limit,
+    ],
+  );
+
+  return result.rows.map((row) => ({
+    mediaId: row.media_id,
+    filename: row.filename,
+    mimeType: row.mime_type,
+    uploadedAt: row.uploaded_at,
+    description: row.description,
+    manualDescription: row.manual_description,
+    labels: row.labels,
+  }));
+}
+
+export async function searchMemoriesByPerson(input: {
+  userId: string;
+  personId: string;
+  fromDate?: Date;
+  toDate?: Date;
+  mimeType?: string;
+  filename?: string;
+  limit?: number;
+}): Promise<StructuredSearchResult[]> {
+  const {
+    userId,
+    personId,
+    fromDate,
+    toDate,
+    mimeType,
+    filename,
+    limit = 50,
+  } = input;
+
+  if (!userId || !personId) {
+    throw new Error("userId and personId are required for person memory search.");
+  }
+
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+    throw new Error("Search limit must be between 1 and 50.");
+  }
+
+  const result = await pool.query<{
+    media_id: string;
+    filename: string;
+    mime_type: string;
+    uploaded_at: Date;
+    description: string | null;
+    manual_description: string | null;
+    labels: unknown;
+  }>(
+    `
+    SELECT DISTINCT
+      media.id AS media_id,
+      media.filename,
+      media.mime_type,
+      media.uploaded_at,
+      analysis.description,
+      media.manual_description,
+      analysis.labels
+    FROM people person
+    INNER JOIN person_faces person_face
+      ON person_face.person_id = person.id
+    INNER JOIN detected_faces face
+      ON face.id = person_face.face_id
+    INNER JOIN media_files media
+      ON media.id = face.media_file_id
+     AND media.user_id = person.user_id
+    LEFT JOIN media_analysis analysis
+      ON analysis.media_file_id = media.id
+     AND analysis.status = 'completed'
+    WHERE person.id = $1
+      AND person.user_id = $2
+      AND ($3::timestamptz IS NULL OR media.uploaded_at >= $3)
+      AND ($4::timestamptz IS NULL OR media.uploaded_at <= $4)
+      AND (
+        $5::text IS NULL
+        OR CASE
+          WHEN RIGHT($5, 1) = '/' THEN media.mime_type LIKE $5 || '%'
+          ELSE media.mime_type = $5
+        END
+      )
+      AND ($6::text IS NULL OR media.filename ILIKE '%' || $6 || '%')
+    ORDER BY media.uploaded_at DESC
+    LIMIT $7
+    `,
+    [
+      personId,
       userId,
       fromDate ?? null,
       toDate ?? null,
