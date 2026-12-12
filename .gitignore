@@ -81,7 +81,11 @@ face-service/aligned_faces/
 **/UploadMediaLocalStorage/
 **/UploadMediaThumbnails/
 **/UploadFaceCrops/
+**/UploadVideoFrames/
 
+
+# MemoSphereAI - Local database and runtime files
+backend/localDB/
 
 # ==========================================
 # Test storage

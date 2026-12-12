@@ -25,7 +25,7 @@ Deploy MemoSphereAI using free-tier services initially, with the following goals
 | Face Service   | Render                  | Python + FastAPI                          |
 | PostgreSQL     | Neon                    | Managed PostgreSQL + pgvector             |
 | Redis          | Upstash                 | BullMQ queues and job coordination        |
-| Media Storage  | Cloudflare R2           | Original media, thumbnails and face crops |
+| Media Storage  | AWS S3                  | Original media, thumbnails and face crops |
 | Authentication | Firebase Authentication | Google authentication                     |
 | Source Control | GitHub                  | Repository and deployment integration     |
 | CI/CD          | GitHub Actions          | Automated testing and deployment checks   |
