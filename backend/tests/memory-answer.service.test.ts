@@ -87,6 +87,7 @@ describe("answerMemoryQuestion conversation context", () => {
     expect(mocks.retrieve).toHaveBeenCalledWith(expect.objectContaining({
       userId: "user-123",
       query: "user: Show me my trip photos.\nassistant: I found two travel photos.\nuser: What about the second one?",
+      personQuery: "What about the second one?",
     }));
 
     expect(mocks.structuredInvoke).toHaveBeenCalledWith(expect.arrayContaining([

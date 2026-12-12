@@ -63,10 +63,11 @@ describe("memory retrieval graph person resolution", () => {
 
     hybridMemorySearch.mockResolvedValue([]);
     getPeopleForUser.mockResolvedValue({
-      count: 2,
+      count: 3,
       people: [
         person(MOM_ID, "Anita", "mother"),
         person(DAD_ID, "Rajesh", "father"),
+        person("person-ruchika", "Ruchika", "friend"),
       ],
     });
   });
@@ -102,6 +103,26 @@ describe("memory retrieval graph person resolution", () => {
         userId: USER_ID,
         query: "birthday celebration",
         personId: MOM_ID,
+      }),
+    );
+  });
+
+  it("resolves the latest explicit person without matching earlier conversation names", async () => {
+    await retrieveMemoriesWithGraph({
+      userId: USER_ID,
+      query: [
+        "user: Show me all photos of Harsh",
+        "assistant: Here are the photos.",
+        "user: Show me all photos of Ruchika",
+      ].join("\\n"),
+      personQuery: "Show me all photos of Ruchika",
+    });
+
+    expect(hybridMemorySearch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: USER_ID,
+        personId: "person-ruchika",
+        query: "",
       }),
     );
   });

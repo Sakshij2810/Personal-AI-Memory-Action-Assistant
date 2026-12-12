@@ -20,6 +20,10 @@ import {
 const RetrievalState = Annotation.Root({
   userId: Annotation<string>(),
   query: Annotation<string>(),
+  personQuery: Annotation<string | undefined>({
+    reducer: (_, value) => value,
+    default: () => undefined,
+  }),
   limit: Annotation<number>({
     reducer: (_, value) => value,
     default: () => 10,
@@ -53,7 +57,10 @@ const retrievalGraph = new StateGraph(RetrievalState)
     }
 
     const { people } = await getPeopleForUser(state.userId);
-    const resolution = resolvePersonMention(state.query, people);
+    const resolution = resolvePersonMention(
+      state.personQuery ?? state.query,
+      people,
+    );
 
     if (resolution.status === "ambiguous") {
       throw new PersonQueryAmbiguityError(resolution.personNames);
@@ -106,6 +113,7 @@ export async function retrieveMemoriesWithGraph(
   const state = await retrievalGraph.invoke({
     userId: input.userId,
     query: input.query,
+    personQuery: input.personQuery,
     limit: input.limit ?? 10,
     minSimilarity: input.minSimilarity,
     personId: input.personId ?? null,

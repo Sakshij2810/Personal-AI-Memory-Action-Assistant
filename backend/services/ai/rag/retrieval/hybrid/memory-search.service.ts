@@ -264,6 +264,7 @@ export function reciprocalRankFusion(
 export interface HybridMemorySearchInput {
   userId: string;
   query: string;
+  personQuery?: string;
   limit?: number;
   minSimilarity?: number;
   fromDate?: Date;

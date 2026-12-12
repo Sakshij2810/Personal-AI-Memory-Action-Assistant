@@ -98,6 +98,7 @@ export async function answerMemoryQuestion(
   const memories = await retrieveMemoriesWithGraph({
     ...input,
     query: retrievalQuery,
+    personQuery: query,
   });
 
   if (memories.length === 0) {
