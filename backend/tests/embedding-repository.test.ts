@@ -17,6 +17,7 @@ import {
 } from "../services/ai/image-analysis/analysis.repository.js";
 import {
   saveMemoryEmbedding,
+  saveDocumentChunkEmbeddings,
   findMediaNeedingEmbeddings,
   searchMemoriesByVector,
   searchMemoriesByKeyword,
@@ -229,6 +230,71 @@ describe("Memory embedding repository integration tests", () => {
     );
 
     expect(result.rows[0].attempt_count).toBe(0);
+  });
+
+  it("saves and reprocesses document chunks using source-aware uniqueness", async () => {
+    const firstChunks = [
+      {
+        chunkIndex: 0,
+        pageNumber: 1,
+        content: "Employee benefits and leave policy.",
+        startOffset: 0,
+        endOffset: 35,
+        embedding: createEmbedding("r"),
+      },
+      {
+        chunkIndex: 1,
+        pageNumber: 2,
+        content: "Health insurance and annual leave.",
+        startOffset: 36,
+        endOffset: 71,
+        embedding: createEmbedding("s"),
+      },
+    ];
+
+    await saveDocumentChunkEmbeddings({ userId, mediaId, chunks: firstChunks });
+    await saveDocumentChunkEmbeddings({ userId, mediaId, chunks: firstChunks });
+
+    let result = await pool.query(
+      `SELECT source_type, embedding_type, chunk_index, content, content_hash
+       FROM memory_embeddings
+       WHERE media_file_id = $1 AND source_type = 'document_pages'
+       ORDER BY chunk_index`,
+      [mediaId],
+    );
+
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.map((row) => row.chunk_index)).toEqual([0, 1]);
+    expect(result.rows.every((row) => row.source_type === "document_pages")).toBe(true);
+
+    await saveDocumentChunkEmbeddings({
+      userId,
+      mediaId,
+      chunks: [
+        {
+          ...firstChunks[0],
+          content: "Updated employee benefits and leave policy.",
+          endOffset: 43,
+          embedding: createEmbedding("t"),
+        },
+      ],
+    });
+
+    result = await pool.query(
+      `SELECT source_type, chunk_index, content, content_hash
+       FROM memory_embeddings
+       WHERE media_file_id = $1 AND source_type = 'document_pages'
+       ORDER BY chunk_index`,
+      [mediaId],
+    );
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      source_type: "document_pages",
+      chunk_index: 0,
+      content: "Updated employee benefits and leave policy.",
+      content_hash: createEmbedding("t").contentHash,
+    });
   });
 
   it("finds media missing required embeddings", async () => {

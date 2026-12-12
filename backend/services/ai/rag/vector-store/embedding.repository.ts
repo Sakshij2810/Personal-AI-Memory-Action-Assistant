@@ -686,16 +686,16 @@ export async function saveDocumentChunkEmbeddings(input: {
       await client.query(
         `
         INSERT INTO memory_embeddings (
-          user_id, media_file_id, embedding_type, chunk_index,
+          user_id, media_file_id, source_type, embedding_type, chunk_index,
           content, source_metadata, embedding, provider, model,
           dimensions, content_hash, status, embedded_at, updated_at
         )
         VALUES (
-          $1, $2, 'text', $3, $4, $5::jsonb, $6::vector,
+          $1, $2, 'document_pages', 'text', $3, $4, $5::jsonb, $6::vector,
           $7, $8, $9, $10, 'completed', NOW(), NOW()
         )
         ON CONFLICT (
-          media_file_id, embedding_type, chunk_index, provider, model
+          media_file_id, source_type, embedding_type, chunk_index, provider, model
         )
         DO UPDATE SET
           user_id = EXCLUDED.user_id,
