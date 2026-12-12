@@ -78,6 +78,19 @@ export async function recoverUnqueuedEmbeddingJobs() {
         // Never automatically retry permanently failed jobs.
         if (state !== "completed") continue;
 
+        // The initial recovery query may be stale: the worker could have
+        // completed this media while recovery was inspecting the queue.
+        // Refresh the database state before removing a completed job.
+        const stillNeedsEmbeddings = await findMediaNeedingEmbeddings();
+
+        const isStillMissing = stillNeedsEmbeddings.some(
+          (candidate) =>
+            candidate.id === item.id &&
+            candidate.user_id === item.user_id,
+        );
+
+        if (!isStillMissing) continue;
+
         await existing.remove();
       }
 

@@ -20,6 +20,7 @@ import {
   enqueueEmbeddingJob,
   recoverUnqueuedEmbeddingJobs,
 } from "../helpers/embedding.helper.js";
+import { saveMemoryEmbedding } from "../services/ai/rag/vector-store/embedding.repository.js";
 
 import {
   createAnalysisRecord,
@@ -192,6 +193,63 @@ describe("Memory embedding recovery integration tests", () => {
     await recoverUnqueuedEmbeddingJobs();
 
     expect(getJobSpy).toHaveBeenCalledWith(`embedding-${mediaId}`);
+    expect(fakeJob.remove).not.toHaveBeenCalled();
+    expect(addSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not remove or re-enqueue a completed job when the initial recovery query is stale", async () => {
+    const mediaId = await createAnalyzedMedia();
+
+    const createEmbedding = (hash: string) => ({
+      values: Array.from({ length: 768 }, (_, index) => index / 768),
+      contentHash: hash.repeat(64).slice(0, 64),
+      model: "gemini-embedding-2",
+      provider: "gemini" as const,
+      dimensions: 768 as const,
+    });
+
+    const fakeJob = {
+      getState: vi.fn(async () => {
+        // Simulate the worker finishing after recovery's initial DB query.
+        await saveMemoryEmbedding({
+          userId,
+          mediaId,
+          type: "text",
+          content: "A family celebrating a birthday indoors.",
+          embedding: createEmbedding("a"),
+        });
+
+        await saveMemoryEmbedding({
+          userId,
+          mediaId,
+          type: "image",
+          content: null,
+          embedding: createEmbedding("b"),
+        });
+
+        return "completed";
+      }),
+      remove: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const originalGetJob = embeddingQueue.getJob.bind(embeddingQueue);
+
+    const getJobSpy = vi
+      .spyOn(embeddingQueue, "getJob")
+      .mockImplementation(async (jobId) => {
+        if (jobId === `embedding-${mediaId}`) {
+          return fakeJob as any;
+        }
+
+        return originalGetJob(jobId);
+      });
+
+    const addSpy = vi.spyOn(embeddingQueue, "add");
+
+    await recoverUnqueuedEmbeddingJobs();
+
+    expect(getJobSpy).toHaveBeenCalledWith(`embedding-${mediaId}`);
+    expect(fakeJob.getState).toHaveBeenCalledOnce();
     expect(fakeJob.remove).not.toHaveBeenCalled();
     expect(addSpy).not.toHaveBeenCalled();
   });
