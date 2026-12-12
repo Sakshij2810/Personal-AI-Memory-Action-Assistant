@@ -1,8 +1,16 @@
-export interface DeleteImageResponse {
+export interface DeleteMediaResponse {
   success: boolean;
+  metadataDeleted?: boolean;
+  originalDeleted?: boolean;
+  thumbnailDeleted?: boolean;
+  faceCropsDeleted?: boolean;
+  videoFramesDeleted?: boolean;
+  cleanupComplete?: boolean;
   fileDeleted?: boolean;
   message?: string;
 }
+
+export type DeleteImageResponse = DeleteMediaResponse;
 
 export interface FaceBoundingBox {
   x: number;

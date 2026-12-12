@@ -7,7 +7,7 @@ import {
 } from "../controllers/audio-video.controller.js";
 
 import {
-  deleteImage,
+  deleteMedia,
   getImageFile,
   getUserImages,
   uploadMultipleImages,
@@ -84,6 +84,6 @@ mediaRouter.get("/", getUserImages);
 mediaRouter.get("/:id/file", getImageFile);
 mediaRouter.get("/:id/thumbnail", getThumbnailImageFile);
 mediaRouter.get("/:id/analysis", getImageAnalysis);
-mediaRouter.delete("/:id", deleteImage);
+mediaRouter.delete("/:id", deleteMedia);
 
 export default mediaRouter;

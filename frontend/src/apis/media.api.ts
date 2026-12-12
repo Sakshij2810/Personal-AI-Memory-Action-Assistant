@@ -2,7 +2,7 @@ import api from "../utils/axios";
 import { server_base_endpoints } from "../utils/server_base_endpoints";
 import type { MultipleUploadImageResponse } from "../views/MediaUploads/types";
 import type { GalleryResponse } from "../views/Storage/types";
-import type { DeleteImageResponse } from "./types";
+import type { DeleteMediaResponse } from "./types";
 
 // Fetch all gallery images
 export const fetchGalleryImages = async (): Promise<GalleryResponse> => {
@@ -13,16 +13,19 @@ export const fetchGalleryImages = async (): Promise<GalleryResponse> => {
   return data;
 };
 
-// Delete an image
-export const deleteGalleryImage = async (
-  imageId: string,
-): Promise<DeleteImageResponse> => {
-  const { data } = await api.delete<DeleteImageResponse>(
-    server_base_endpoints.media.delete_img(imageId),
+// Delete any media item (image, document, audio, or video).
+export const deleteMedia = async (
+  mediaId: string,
+): Promise<DeleteMediaResponse> => {
+  const { data } = await api.delete<DeleteMediaResponse>(
+    server_base_endpoints.media.delete_img(mediaId),
   );
 
   return data;
 };
+
+// Backward-compatible alias used by Image Gallery.
+export const deleteGalleryImage = deleteMedia;
 
 // Upload multiple images to the backend.
 export const uploadImages = async (

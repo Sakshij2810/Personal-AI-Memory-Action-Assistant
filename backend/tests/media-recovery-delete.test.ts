@@ -71,6 +71,8 @@ describe("Media recovery and deletion integration tests", () => {
       processingStartedAt?: string | null;
       storageKey?: string;
       thumbnailKey?: string | null;
+      mimeType?: string;
+      filename?: string;
     } = {},
   ) => {
     const id = crypto.randomUUID();
@@ -96,9 +98,9 @@ describe("Media recovery and deletion integration tests", () => {
       [
         id,
         userId,
-        "recovery-delete-test.png",
+        options.filename ?? "recovery-delete-test.png",
         storageKey,
-        "image/png",
+        options.mimeType ?? "image/png",
         1000,
         "uploaded",
         options.processingStatus ?? "uploaded",
@@ -511,6 +513,7 @@ describe("Media recovery and deletion integration tests", () => {
         success: true,
         metadataDeleted: true,
         originalDeleted: true,
+        fileDeleted: true,
         thumbnailDeleted: true,
         cleanupComplete: true,
       });
@@ -528,6 +531,94 @@ describe("Media recovery and deletion integration tests", () => {
 
       expect(
         await getMediaStorage().fileExists("thumbnails", thumbnailKey),
+      ).toBe(false);
+    });
+
+    it.each([
+      {
+        label: "PDF document",
+        mimeType: "application/pdf",
+        filename: "employee-policy.pdf",
+        extension: "pdf",
+      },
+      {
+        label: "audio recording",
+        mimeType: "audio/mpeg",
+        filename: "meeting.mp3",
+        extension: "mp3",
+      },
+      {
+        label: "video recording",
+        mimeType: "video/mp4",
+        filename: "event.mp4",
+        extension: "mp4",
+      },
+    ])("deletes a $label and its original file", async (fixture) => {
+      const originalKey = `${crypto.randomUUID()}.${fixture.extension}`;
+      const media = await createMediaRecord({
+        storageKey: originalKey,
+        mimeType: fixture.mimeType,
+        filename: fixture.filename,
+      });
+
+      await putStorageFixture(
+        "originals",
+        originalKey,
+        Buffer.from(`test ${fixture.label}`),
+      );
+
+      const response = await request(app)
+        .delete(`/api/v1/media/${media.id}`)
+        .set("Cookie", `session=${sessionId}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        success: true,
+        metadataDeleted: true,
+        originalDeleted: true,
+        thumbnailDeleted: true,
+        faceCropsDeleted: true,
+        videoFramesDeleted: true,
+        cleanupComplete: true,
+      });
+
+      expect(
+        await getMediaStorage().fileExists("originals", originalKey),
+      ).toBe(false);
+
+      const dbResult = await pool.query(
+        "SELECT id FROM media_files WHERE id = $1",
+        [media.id],
+      );
+      expect(dbResult.rowCount).toBe(0);
+    });
+
+    it("deletes video frame files along with the video record", async () => {
+      const originalKey = `${crypto.randomUUID()}.mp4`;
+
+      const media = await createMediaRecord({
+        storageKey: originalKey,
+        mimeType: "video/mp4",
+        filename: "event.mp4",
+      });
+      const frameKey = `${media.id}/frame-000.jpg`;
+
+      await putStorageFixture("originals", originalKey, Buffer.from("video"));
+      await putStorageFixture("video-frames", frameKey, Buffer.from("frame"));
+
+      const response = await request(app)
+        .delete(`/api/v1/media/${media.id}`)
+        .set("Cookie", `session=${sessionId}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.videoFramesDeleted).toBe(true);
+      expect(response.body.cleanupComplete).toBe(true);
+
+      expect(
+        await getMediaStorage().fileExists("video-frames", frameKey),
+      ).toBe(false);
+      expect(
+        await getMediaStorage().fileExists("originals", originalKey),
       ).toBe(false);
     });
 
@@ -553,7 +644,7 @@ describe("Media recovery and deletion integration tests", () => {
 
       expect(response.status).toBe(404);
       expect(response.body.success).toBe(false);
-      expect(response.body.message).toBe("Image not found.");
+      expect(response.body.message).toBe("Media not found.");
     });
 
     it("does not allow one user to delete another user's media", async () => {

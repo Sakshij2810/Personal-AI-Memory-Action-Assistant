@@ -564,7 +564,7 @@ export const getThumbnailImageFile = async (req: Request, res: Response) => {
   }
 };
 
-export const deleteImage = async (req: Request, res: Response) => {
+export const deleteMedia = async (req: Request, res: Response) => {
   const userId = req.user?.id;
 
   const imageId = Array.isArray(req.params.id)
@@ -581,7 +581,7 @@ export const deleteImage = async (req: Request, res: Response) => {
   if (!imageId) {
     return res.status(400).json({
       success: false,
-      message: "Invalid image ID.",
+      message: "Invalid media ID.",
     });
   }
 
@@ -591,7 +591,7 @@ export const deleteImage = async (req: Request, res: Response) => {
     // 1. Start transaction.
     await client.query("BEGIN");
 
-    // 2. Find image and lock its database record.
+    // 2. Find media and lock its database record.
     const imageResult = await client.query(
       `
       SELECT storage_key, thumbnail_key
@@ -607,7 +607,7 @@ export const deleteImage = async (req: Request, res: Response) => {
 
       return res.status(404).json({
         success: false,
-        message: "Image not found.",
+        message: "Media not found.",
       });
     }
 
@@ -652,14 +652,14 @@ export const deleteImage = async (req: Request, res: Response) => {
 
       return res.status(404).json({
         success: false,
-        message: "Image not found.",
+        message: "Media not found.",
       });
     }
 
     // 7. Commit database deletion.
     await client.query("COMMIT");
 
-    // 8. Delete original, thumbnail, and face crops through storage.
+    // 8. Delete original and derived files through storage.
     const storage = getMediaStorage();
     const deleteStoredFile = async (area: "originals" | "thumbnails", key: string) => {
       try {
@@ -671,7 +671,17 @@ export const deleteImage = async (req: Request, res: Response) => {
       }
     };
 
-    const [originalDeleted, thumbnailDeleted, faceCropsDeleted] =
+    const deleteVideoFrames = async () => {
+      try {
+        await storage.deletePrefix("video-frames", imageId);
+        return true;
+      } catch (error) {
+        console.error(`Video frame deletion failed for media ${imageId}:`, error);
+        return false;
+      }
+    };
+
+    const [originalDeleted, thumbnailDeleted, faceCropsDeleted, videoFramesDeleted] =
       await Promise.all([
         deleteStoredFile("originals", storage_key),
         thumbnail_key
@@ -687,31 +697,37 @@ export const deleteImage = async (req: Request, res: Response) => {
             return false;
           },
         ),
+        deleteVideoFrames(),
       ]);
 
     const cleanupComplete =
-      originalDeleted && thumbnailDeleted && faceCropsDeleted;
+      originalDeleted &&
+      thumbnailDeleted &&
+      faceCropsDeleted &&
+      videoFramesDeleted;
 
     // 10. Return cleanup result.
     return res.status(200).json({
       success: true,
       metadataDeleted: true,
       originalDeleted,
+      fileDeleted: originalDeleted, // Backward compatibility for Image Gallery.
       thumbnailDeleted,
       faceCropsDeleted,
+      videoFramesDeleted,
       cleanupComplete,
       message: cleanupComplete
-        ? "Image, thumbnail, and face crops deleted successfully."
-        : "Image metadata deleted, but some physical files could not be removed.",
+        ? "Media item and associated files deleted successfully."
+        : "Media record deleted, but some associated files could not be removed.",
     });
   } catch (error: unknown) {
     await client.query("ROLLBACK").catch(() => undefined);
 
-    console.error("Delete image error:", error);
+    console.error("Delete media error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to delete image.",
+      message: "Failed to delete media.",
     });
   } finally {
     client.release();

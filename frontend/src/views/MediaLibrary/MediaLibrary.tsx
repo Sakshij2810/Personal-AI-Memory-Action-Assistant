@@ -10,6 +10,7 @@ import {
   FiRefreshCw,
   FiSearch,
   FiUpload,
+  FiTrash2,
   FiVideo,
 } from "react-icons/fi";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ import {
   updateManualMediaDescription,
 } from "../../apis/audio-video.api";
 import { server_base_endpoints } from "../../utils/server_base_endpoints";
+import { deleteMedia } from "../../apis/media.api";
 import type {
   AudioVideoRecord,
   MediaProcessingStatus,
@@ -123,6 +125,38 @@ function MediaLibrary() {
     },
     onError: () => toast.error("Audio/video upload failed."),
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteMedia,
+    onSuccess: async (response, mediaId) => {
+      if (!response.success) {
+        toast.error(response.message ?? "Could not delete this recording.");
+        return;
+      }
+
+      if (activeId === mediaId) {
+        audioRef.current?.pause();
+        videoRef.current?.pause();
+        setActiveId(null);
+        setManualDescription("");
+      }
+
+      queryClient.removeQueries({ queryKey: [...QUERY_KEY, mediaId] });
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+
+      if (response.cleanupComplete === false) {
+        toast.warning("Recording record deleted, but some associated files could not be removed.");
+      } else {
+        toast.success("Recording deleted successfully.");
+      }
+    },
+    onError: () => toast.error("Could not delete this recording."),
+  });
+
+  const handleDeleteRecord = (mediaId: string, filename: string) => {
+    if (!window.confirm(`Delete "${filename}" permanently? This will also remove its transcripts and extracted content.`)) return;
+    deleteMutation.mutate(mediaId);
+  };
 
   const records = libraryQuery.data?.media ?? [];
 
@@ -359,10 +393,12 @@ function MediaLibrary() {
                   key={record.id}
                   className="overflow-hidden rounded-xl border theme-border theme-surface"
                 >
-                  <button
-                    onClick={() => setActiveId(expanded ? null : record.id)}
-                    className="flex w-full items-center justify-between gap-4 p-4 text-left hover:theme-bg-tertiary"
-                  >
+                  <div className="flex items-center gap-2 p-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveId(expanded ? null : record.id)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-4 rounded-lg p-2 text-left hover:theme-bg-tertiary"
+                    >
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="rounded-lg theme-bg-tertiary p-3 theme-text-secondary">
                         {audio ? (
@@ -389,7 +425,22 @@ function MediaLibrary() {
                       <ProcessingIcon status={record.processing_status} />
                       {record.processing_status}
                     </span>
-                  </button>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteRecord(record.id, record.filename)}
+                      disabled={deleteMutation.isPending && deleteMutation.variables === record.id}
+                      title="Delete recording"
+                      aria-label={`Delete ${record.filename}`}
+                      className="shrink-0 rounded-lg p-3 text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {deleteMutation.isPending && deleteMutation.variables === record.id ? (
+                        <FiRefreshCw className="animate-spin" />
+                      ) : (
+                        <FiTrash2 />
+                      )}
+                    </button>
+                  </div>
 
                   {record.processing_status === "failed" &&
                     record.processing_error && (

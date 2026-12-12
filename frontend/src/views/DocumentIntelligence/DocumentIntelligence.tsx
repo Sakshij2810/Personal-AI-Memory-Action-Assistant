@@ -10,6 +10,7 @@ import {
   FiAlertCircle,
   FiCheckCircle,
   FiClock,
+  FiTrash2,
 } from "react-icons/fi";
 import { toast } from "sonner";
 import {
@@ -17,6 +18,7 @@ import {
   fetchDocumentDetails,
   uploadDocuments,
   updateManualMediaDescription,
+  deleteMedia,
 } from "../../apis/media.api";
 import type { DocumentRecord, DocumentProcessingStatus } from "./types";
 
@@ -87,6 +89,45 @@ function DocumentIntelligence() {
     },
     onError: () => toast.error("Document upload failed."),
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteMedia,
+    onSuccess: async (response, mediaId) => {
+      if (!response.success) {
+        toast.error(response.message ?? "Could not delete this document.");
+        return;
+      }
+
+      if (activeId === mediaId) {
+        setActiveId(null);
+        setManualDescription("");
+      }
+
+      queryClient.removeQueries({ queryKey: [...QUERY_KEY, mediaId] });
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+
+      if (response.cleanupComplete === false) {
+        toast.warning(
+          "Document record deleted, but some associated files could not be removed.",
+        );
+      } else {
+        toast.success("Document deleted successfully.");
+      }
+    },
+    onError: () => toast.error("Could not delete this document."),
+  });
+
+  const handleDeleteDocument = (mediaId: string, filename: string) => {
+    if (
+      !window.confirm(
+        `Delete "${filename}" permanently? This will also remove its extracted content.`,
+      )
+    ) {
+      return;
+    }
+
+    deleteMutation.mutate(mediaId);
+  };
 
   const documents = documentsQuery.data?.documents ?? [];
   const filteredDocuments = useMemo(
@@ -314,10 +355,12 @@ function DocumentIntelligence() {
                   key={doc.id}
                   className="overflow-hidden rounded-xl border theme-border theme-surface"
                 >
-                  <button
-                    onClick={() => setActiveId(expanded ? null : doc.id)}
-                    className="flex w-full items-center justify-between gap-4 p-4 text-left hover:theme-bg-tertiary/50"
-                  >
+                  <div className="flex items-center gap-2 p-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveId(expanded ? null : doc.id)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-4 rounded-lg p-2 text-left hover:theme-bg-tertiary/50"
+                    >
                     <div className="flex min-w-0 items-center gap-3">
                       <FiFileText
                         className="shrink-0 theme-text-secondary"
@@ -340,7 +383,26 @@ function DocumentIntelligence() {
                       </span>
                       {expanded ? <FiChevronUp /> : <FiChevronDown />}
                     </div>
-                  </button>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDocument(doc.id, doc.filename)}
+                      disabled={
+                        deleteMutation.isPending &&
+                        deleteMutation.variables === doc.id
+                      }
+                      title="Delete document"
+                      aria-label={`Delete ${doc.filename}`}
+                      className="shrink-0 rounded-lg p-3 text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {deleteMutation.isPending &&
+                      deleteMutation.variables === doc.id ? (
+                        <FiRefreshCw className="animate-spin" />
+                      ) : (
+                        <FiTrash2 />
+                      )}
+                    </button>
+                  </div>
 
                   {status === "failed" && doc.document_processing_error && (
                     <p className="px-4 pb-3 text-sm text-red-600">
