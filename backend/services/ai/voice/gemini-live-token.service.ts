@@ -52,7 +52,7 @@ Rules:
 - Keep spoken answers concise unless the user asks for detail.
 `;
 
-export async function createGeminiLiveToken() {
+export async function createGeminiLiveToken(voice: "male" | "female" = "male") {
   const now = Date.now();
 
   const token = await liveTokenClient.authTokens.create({
@@ -65,6 +65,13 @@ export async function createGeminiLiveToken() {
         model: GEMINI_LIVE_MODEL,
         config: {
           responseModalities: [Modality.AUDIO],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: voice === "female" ? "Aoede" : "Algenib",
+              },
+            },
+          },
           systemInstruction: LIVE_SYSTEM_INSTRUCTION,
           inputAudioTranscription: {},
           outputAudioTranscription: {},

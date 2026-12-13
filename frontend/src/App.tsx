@@ -24,6 +24,7 @@ import DocumentIntelligence from "./views/DocumentIntelligence/DocumentIntellige
 import MediaLibrary from "./views/MediaLibrary/MediaLibrary";
 import { useTheme } from "./contexts/ThemeContext";
 import AdminDashboard from "./views/Admin/AdminDashboard";
+import Me from "./views/Profile/Me";
 
 // ---------------------------- PersonGallery Route ----------------------------
 function PersonGalleryRoute() {
@@ -112,6 +113,8 @@ function App() {
               )
             }
           />
+
+          <Route path={REACT_APP_NAV_ROUTES.me} element={<Me user={user!} />} />
 
           {/* ------------------- Dashboard ------------------- */}
           <Route

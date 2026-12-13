@@ -1,4 +1,7 @@
 import express from "express";
+import { env } from "../lib/env.js";
+import { MEDIA_QUOTAS } from "../services/media-quota/media-quota.repository.js";
+import { AUDIO_LIMITS, VIDEO_LIMITS } from "../middleware/audio-video-multer.js";
 import {
   getAudioVideoLibrary,
   getAudioVideoDetails,
@@ -33,6 +36,37 @@ import {
 } from "../middleware/audio-video-multer.js";
 
 const mediaRouter = express.Router();
+
+mediaRouter.get("/limits", (_req, res) => {
+  res.json({
+    success: true,
+    limits: {
+      images: {
+        perUser: MEDIA_QUOTAS.image,
+        maxFileSizeMB: env.MAX_IMAGE_SIZE_MB,
+        maxFilesPerUpload: IMAGE_LIMITS.files,
+      },
+      documents: {
+        perUser: MEDIA_QUOTAS.document,
+        maxFileSizeMB: env.MAX_DOCUMENT_SIZE_MB,
+        maxFilesPerUpload: DOCUMENT_UPLOAD_LIMITS.files,
+      },
+      audio: {
+        perUser: MEDIA_QUOTAS.audio,
+        maxFileSizeMB: env.MAX_AUDIO_SIZE_MB,
+        maxDurationMinutes: AUDIO_LIMITS.durationMinutes,
+      },
+      videos: {
+        perUser: MEDIA_QUOTAS.video,
+        maxFileSizeMB: env.MAX_VIDEO_SIZE_MB,
+        maxDurationMinutes: VIDEO_LIMITS.durationMinutes,
+      },
+      storage: {
+        maxMB: env.MAX_STORAGE_MB_PER_USER,
+      },
+    },
+  });
+});
 
 // Image uploads
 mediaRouter.post("/upload/single", upload.single("image"), uploadSingleImage);

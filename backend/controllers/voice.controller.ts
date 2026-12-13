@@ -13,7 +13,8 @@ export async function createVoiceSessionToken(
   }
 
   try {
-    const session = await createGeminiLiveToken();
+    const voice = req.body?.voice === "female" ? "female" : "male";
+    const session = await createGeminiLiveToken(voice);
 
     return res.status(200).json({
       success: true,

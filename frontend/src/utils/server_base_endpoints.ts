@@ -9,6 +9,7 @@ export const server_base_endpoints = {
     me: "/api/v1/auth/me",
   },
   media: {
+    upload_limits: "/api/v1/media/limits",
     upload_single_img: "/api/v1/media/upload/single",
     upload_multiple_img: "/api/v1/media/upload/multiple",
     get_all_images: "/api/v1/media",

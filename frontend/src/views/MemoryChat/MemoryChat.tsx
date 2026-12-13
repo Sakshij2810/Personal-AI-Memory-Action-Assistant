@@ -27,6 +27,7 @@ import {
   type VoiceStatus,
 } from "../../services/voice/gemini-live.client";
 import VoiceOrb from "./components/VoiceOrb";
+import { getVoicePreference, saveVoicePreference } from "../../utils/voice-preference";
 
 interface ChatMessage {
   id: string;
@@ -252,6 +253,7 @@ export default function MemoryChat() {
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("disconnected");
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [selectedVoice, setSelectedVoice] = useState<"male" | "female">(getVoicePreference);
   const voiceControllerRef = useRef<Awaited<
     ReturnType<typeof startGeminiLiveSession>
   > | null>(null);
@@ -387,7 +389,7 @@ export default function MemoryChat() {
     setVoiceStatus("connecting");
 
     try {
-      const credentials = await createVoiceSessionToken();
+      const credentials = await createVoiceSessionToken(selectedVoice);
       if (attempt !== voiceAttemptRef.current) return;
 
       const controller = await startGeminiLiveSession({
@@ -546,7 +548,26 @@ export default function MemoryChat() {
 
             <VoiceOrb status={voiceStatus} />
 
-            <div className="mt-10 text-center">
+            <div className="mt-7 flex items-center gap-2">
+              {(["male", "female"] as const).map((voice) => (
+                <button
+                  key={voice}
+                  type="button"
+                  onClick={() => { setSelectedVoice(voice); saveVoicePreference(voice); }}
+                  disabled={voiceStatus !== "disconnected" && voiceStatus !== "error"}
+                  aria-pressed={selectedVoice === voice}
+                  className={`rounded-full border px-5 py-2 text-xs font-semibold capitalize transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    selectedVoice === voice
+                      ? "theme-accent border-transparent"
+                      : "theme-border theme-surface theme-text-secondary"
+                  }`}
+                >
+                  {voice}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-8 text-center">
               <h2 className="text-lg font-semibold tracking-[0.2em] theme-text">
                 {voiceStatus === "speaking"
                   ? "SPEAKING"

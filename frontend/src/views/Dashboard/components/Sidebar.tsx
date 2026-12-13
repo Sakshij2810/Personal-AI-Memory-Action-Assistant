@@ -279,9 +279,14 @@ const Sidebar = ({ user }: SidebarProps) => {
         <div
           className={`flex items-center gap-2 ${sidebarOpen ? "" : "justify-center"}`}
         >
-          <div className="w-7 h-7 rounded-full theme-accent flex items-center justify-center shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate(REACT_APP_NAV_ROUTES.me)}
+            aria-label="Open my profile"
+            className="w-7 h-7 rounded-full theme-accent flex items-center justify-center shrink-0 hover:opacity-80"
+          >
             <span className="font-bold text-[10px]">{avatar}</span>
-          </div>
+          </button>
           <AnimatePresence>
             {sidebarOpen && (
               <motion.div
@@ -290,12 +295,18 @@ const Sidebar = ({ user }: SidebarProps) => {
                 exit={{ opacity: 0 }}
                 className="flex-1 min-w-0"
               >
-                <p className="theme-text text-[11px] font-semibold truncate">
-                  {user?.display_name ?? "User"}
-                </p>
-                <p className="theme-text-muted text-[9px] truncate">
-                  {user?.email ?? "user@email.com"}
-                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate(REACT_APP_NAV_ROUTES.me)}
+                  className="block w-full min-w-0 text-left hover:opacity-80"
+                >
+                  <p className="theme-text text-[11px] font-semibold truncate">
+                    {user?.display_name ?? "User"}
+                  </p>
+                  <p className="theme-text-muted text-[9px] truncate">
+                    {user?.email ?? "user@email.com"}
+                  </p>
+                </button>
               </motion.div>
             )}
           </AnimatePresence>
