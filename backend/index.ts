@@ -80,9 +80,15 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       import("./queues/analysis.queue.js").then((m) => m.default.close()),
       import("./queues/face.queue.js").then((m) => m.faceQueue.close()),
       import("./queues/embedding.queue.js").then((m) => m.default.close()),
-      import("./queues/document-processing.queue.js").then((m) => m.default.close()),
-      import("./queues/audio-processing.queue.js").then((m) => m.default.close()),
-      import("./queues/video-processing.queue.js").then((m) => m.default.close()),
+      import("./queues/document-processing.queue.js").then((m) =>
+        m.default.close(),
+      ),
+      import("./queues/audio-processing.queue.js").then((m) =>
+        m.default.close(),
+      ),
+      import("./queues/video-processing.queue.js").then((m) =>
+        m.default.close(),
+      ),
     ]);
 
     queueResults.forEach((result, index) => {
@@ -102,7 +108,10 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     connectionResults.forEach((result, index) => {
       if (result.status === "rejected") {
         shutdownFailed = true;
-        console.error(`Connection ${index + 1} shutdown failed:`, result.reason);
+        console.error(
+          `Connection ${index + 1} shutdown failed:`,
+          result.reason,
+        );
       }
     });
 
@@ -127,7 +136,22 @@ async function startServer() {
     throw new Error("JWT_SECRET is missing. Add it to your .env file.");
   }
 
-  await pool.query("SELECT 1");
+  const dbCheck = await pool.query(`
+    SELECT
+      current_database() AS database_name,
+      current_user AS database_user,
+      current_schema() AS current_schema,
+      current_setting('search_path') AS search_path,
+      to_regclass('public.users') AS users_table,
+      to_regclass('public.media_files') AS media_files_table,
+      to_regclass('public.media_analysis') AS media_analysis_table,
+      to_regclass('public.media_deletion_jobs') AS deletion_jobs_table,
+      to_regclass('public.media_storage_objects') AS storage_objects_table
+  `);
+
+  console.log("========== DATABASE DIAGNOSTICS ==========");
+  console.log(dbCheck.rows[0]);
+  console.log("==========================================");
 
   console.log("PostgreSQL connected successfully!");
 
