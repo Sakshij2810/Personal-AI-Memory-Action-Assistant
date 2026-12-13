@@ -90,9 +90,16 @@ const runPythonExtractor = (
   outputDirectory: string,
 ): Promise<PDFExtractionResult> => {
   return new Promise((resolve, reject) => {
-    const pythonExecutable = path.isAbsolute(env.DOCUMENT_PYTHON_PATH)
-      ? env.DOCUMENT_PYTHON_PATH
-      : path.resolve(process.cwd(), env.DOCUMENT_PYTHON_PATH);
+    const configuredPython = env.DOCUMENT_PYTHON_PATH.trim();
+
+    // Resolve paths such as .venv/bin/python from the backend directory.
+    // Keep commands such as python3 unchanged so the operating system
+    // can locate them through PATH on Render.
+    const pythonExecutable = path.isAbsolute(configuredPython)
+      ? configuredPython
+      : configuredPython.includes("/")
+        ? path.resolve(process.cwd(), configuredPython)
+        : configuredPython;
 
     const child = spawn(
       pythonExecutable,
