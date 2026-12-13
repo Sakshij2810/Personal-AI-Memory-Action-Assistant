@@ -21,21 +21,91 @@ export const GoogleAuth = async (req: Request, res: Response) => {
     // 1. Verify Firebase ID token
     const decoded = await getAuth(app).verifyIdToken(token);
 
-    // 2. Find existing user or create a new user
-    const result = await pool.query(
-      `
-     INSERT INTO users (firebase_uid, email, display_name)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (firebase_uid)
-     DO UPDATE SET 
-         email = COALESCE(EXCLUDED.email, users.email),
-         display_name = COALESCE(EXCLUDED.display_name, users.display_name)
-     RETURNING id, firebase_uid, email, display_name, created_at
-        `,
-      [decoded.uid, decoded.email ?? null, decoded.name ?? null],
-    );
+    // 2. Find or create the user, enforcing the beta cap atomically.
+    // The transaction-level lock serializes new registrations across instances.
+    // Existing users can still log in when the beta is full.
+    const client = await pool.connect();
+    let user;
 
-    const user = result.rows[0];
+    try {
+      await client.query("BEGIN");
+
+      const existingUser = await client.query(
+        `SELECT id FROM users WHERE firebase_uid = $1 FOR UPDATE`,
+        [decoded.uid],
+      );
+
+      if (existingUser.rowCount) {
+        const updated = await client.query(
+          `
+          UPDATE users
+          SET
+            email = COALESCE($2, email),
+            display_name = COALESCE($3, display_name)
+          WHERE firebase_uid = $1
+          RETURNING id, firebase_uid, email, display_name, created_at
+          `,
+          [decoded.uid, decoded.email ?? null, decoded.name ?? null],
+        );
+        user = updated.rows[0];
+      } else {
+        await client.query(
+          "SELECT pg_advisory_xact_lock(721904261001::bigint)",
+        );
+
+        // Recheck after acquiring the lock to handle duplicate concurrent logins.
+        const userAfterLock = await client.query(
+          `SELECT id FROM users WHERE firebase_uid = $1 FOR UPDATE`,
+          [decoded.uid],
+        );
+
+        if (userAfterLock.rowCount) {
+          const updated = await client.query(
+            `
+            UPDATE users
+            SET
+              email = COALESCE($2, email),
+              display_name = COALESCE($3, display_name)
+            WHERE firebase_uid = $1
+            RETURNING id, firebase_uid, email, display_name, created_at
+            `,
+            [decoded.uid, decoded.email ?? null, decoded.name ?? null],
+          );
+          user = updated.rows[0];
+        } else {
+          const countResult = await client.query(
+            `SELECT COUNT(*)::int AS total FROM users`,
+          );
+          const totalUsers = countResult.rows[0].total as number;
+
+          if (totalUsers >= env.BETA_MAX_USERS) {
+            await client.query("ROLLBACK");
+            return res.status(403).json({
+              success: false,
+              code: "BETA_FULL",
+              message: "The beta is currently full. Please try again later.",
+            });
+          }
+
+          const inserted = await client.query(
+            `
+            INSERT INTO users (firebase_uid, email, display_name)
+            VALUES ($1, $2, $3)
+            RETURNING id, firebase_uid, email, display_name, created_at
+            `,
+            [decoded.uid, decoded.email ?? null, decoded.name ?? null],
+          );
+          user = inserted.rows[0];
+        }
+      }
+
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
 
     // 3. Generate unique session ID
     const sessionId = crypto.randomUUID();
