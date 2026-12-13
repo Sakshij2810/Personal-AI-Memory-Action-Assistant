@@ -193,7 +193,11 @@ export class LocalStorageAdapter implements MediaStorage {
 
         const key = path.relative(root, absolutePath).split(path.sep).join("/");
 
-        if (normalizedPrefix && !key.startsWith(normalizedPrefix)) {
+        if (
+          normalizedPrefix &&
+          key !== normalizedPrefix &&
+          !key.startsWith(`${normalizedPrefix}/`)
+        ) {
           continue;
         }
 

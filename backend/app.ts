@@ -7,8 +7,10 @@ import multer from "multer";
 import type { ErrorRequestHandler } from "express";
 
 import authRouter from "./routes/auth.routes.js";
+import adminRouter from "./routes/admin.routes.js";
 import mediaRouter from "./routes/media.routes.js";
 import { isAuth } from "./middleware/isAuth.js";
+import { isAdmin } from "./middleware/isAdmin.js";
 import { env } from "./lib/env.js";
 import faceRouter from "./routes/face.routes.js";
 import memoryRouter from "./routes/memory.routes.js";
@@ -46,6 +48,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/admin", isAuth, isAdmin, adminRouter);
 app.use("/api/v1/media", isAuth, mediaRouter);
 app.use("/api/v1/faces", isAuth, faceRouter);
 app.use("/api/v1/memories", isAuth, memoryRouter);

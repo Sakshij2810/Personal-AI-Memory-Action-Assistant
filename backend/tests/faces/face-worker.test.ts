@@ -48,6 +48,7 @@ const mocks = vi.hoisted(() => {
     recoverUnqueuedFaceProcessingJobs: vi.fn(),
     generateFaceCrops: vi.fn(),
     deleteFaceCropsForMedia: vi.fn().mockResolvedValue(undefined),
+    discardGeneratedStorageForMedia: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -77,6 +78,10 @@ vi.mock("../../lib/env.js", () => ({
     FACE_SERVICE_URL: "http://127.0.0.1:8000/",
     INTERNAL_SERVICE_TOKEN: "test-internal-token",
   },
+}));
+
+vi.mock("../../services/media-quota/media-quota.repository.js", () => ({
+  discardGeneratedStorageForMedia: mocks.discardGeneratedStorageForMedia,
 }));
 
 vi.mock("../../services/faces/face.repository.js", () => ({
@@ -186,6 +191,7 @@ describe("Face worker tests", () => {
       {
         faceNumber: 1,
         cropKey: "face-1.webp",
+        sizeBytes: 1234,
       },
     ]);
   });
@@ -231,6 +237,7 @@ describe("Face worker tests", () => {
       expect(mocks.generateFaceCrops).toHaveBeenCalledWith(
         IMAGE_BUFFER,
         MEDIA_ID,
+        USER_ID,
         [
           expect.objectContaining({
             faceNumber: 1,
@@ -243,6 +250,7 @@ describe("Face worker tests", () => {
         expect.objectContaining({
           faceNumber: 1,
           cropKey: "face-1.webp",
+          cropSizeBytes: 1234,
           embedding: expect.arrayContaining([1 / 128]),
         }),
       ]);
@@ -297,6 +305,7 @@ describe("Face worker tests", () => {
       expect(mocks.generateFaceCrops).toHaveBeenCalledWith(
         IMAGE_BUFFER,
         MEDIA_ID,
+        USER_ID,
         [],
       );
 
@@ -344,6 +353,12 @@ describe("Face worker tests", () => {
       });
 
       expect(mocks.saveDetectedFaces).toHaveBeenCalledOnce();
+      expect(mocks.deleteFaceCropsForMedia).toHaveBeenCalledWith(MEDIA_ID);
+      expect(mocks.discardGeneratedStorageForMedia).toHaveBeenCalledWith(
+        "face-crops",
+        MEDIA_ID,
+        USER_ID,
+      );
     });
   });
 

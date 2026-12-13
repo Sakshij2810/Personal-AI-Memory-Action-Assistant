@@ -318,7 +318,12 @@ export class S3StorageAdapter implements MediaStorage {
       for (const item of page.Contents ?? []) {
         if (
           !item.Key ||
-          !item.Key.startsWith(objectPrefix) ||
+          !(
+            normalizedPrefix
+              ? item.Key.slice(area.length + 1) === normalizedPrefix ||
+                item.Key.slice(area.length + 1).startsWith(`${normalizedPrefix}/`)
+              : item.Key.startsWith(objectPrefix)
+          ) ||
           typeof item.Size !== "number" ||
           !Number.isSafeInteger(item.Size) ||
           item.Size < 0

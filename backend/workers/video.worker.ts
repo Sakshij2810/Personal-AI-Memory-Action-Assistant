@@ -2,6 +2,9 @@ import { Worker } from "bullmq";
 
 import bullmqRedis from "../shared/redis/bullmq-connection.js";
 import { getMediaStorage } from "../services/storage/storage.service.js";
+import {
+  discardGeneratedStorageForMedia,
+} from "../services/media-quota/media-quota.repository.js";
 
 import type { ProcessVideoJobData } from "../queues/video-processing.queue.js";
 
@@ -52,6 +55,7 @@ export const videoWorker = new Worker<ProcessVideoJobData>(
 
       const frames = await extractVideoFrames({
         mediaId,
+        userId,
         storageKey: media.storageKey,
         durationSeconds: media.durationSeconds,
       });
@@ -69,10 +73,29 @@ export const videoWorker = new Worker<ProcessVideoJobData>(
         throw new Error("Video scene analysis produced no scenes.");
       }
 
+      const generatedStorage =
+        frames.every((frame) => Number.isSafeInteger(frame.sizeBytes) && frame.sizeBytes > 0)
+          ? frames.map((frame) => ({
+              area: "video-frames" as const,
+              storageKey: frame.storageKey,
+              mediaId,
+              userId,
+              sizeBytes: frame.sizeBytes,
+            }))
+          : undefined;
+
+      if (
+        frames.some((frame) => frame.sizeBytes !== undefined) &&
+        !generatedStorage
+      ) {
+        throw new Error("Video frame sizes are incomplete or invalid.");
+      }
+
       const sceneCount = await persistVideoScenes({
         mediaId,
         userId,
         scenes,
+        generatedStorage,
       });
 
       await markAudioVideoProcessingCompleted(
@@ -93,6 +116,19 @@ export const videoWorker = new Worker<ProcessVideoJobData>(
       } catch (cleanupError) {
         console.error(
           `Failed to clean up video frames for ${mediaId}:`,
+          cleanupError,
+        );
+      }
+
+      try {
+        await discardGeneratedStorageForMedia(
+          "video-frames",
+          mediaId,
+          userId,
+        );
+      } catch (cleanupError) {
+        console.error(
+          `Failed to clean up video frame quota records for ${mediaId}:`,
           cleanupError,
         );
       }

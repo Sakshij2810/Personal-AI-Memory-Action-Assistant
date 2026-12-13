@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   extractVideoFrames,
@@ -11,6 +11,14 @@ import {
 import { getMediaStorage } from "../services/storage/storage.service.js";
 
 const MEDIA_ID = "a1b2c3d4-e5f6-4789-8123-456789abcdef";
+const USER_ID = "b1c2d3e4-f5a6-4789-8123-456789abcdef";
+
+const quotaMocks = vi.hoisted(() => ({
+  reserveGeneratedStorage: vi.fn().mockResolvedValue(undefined),
+  releaseGeneratedStorage: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("../services/media-quota/media-quota.repository.js", () => quotaMocks);
 let fixtureDirectory: string;
 let videoPath: string;
 let storageKey: string;
@@ -80,6 +88,7 @@ describe("Video frame extraction", () => {
     await expect(
       extractVideoFrames({
         mediaId: "../invalid",
+        userId: USER_ID,
         storageKey,
         durationSeconds: 12,
       }),
@@ -88,6 +97,7 @@ describe("Video frame extraction", () => {
     await expect(
       extractVideoFrames({
         mediaId: MEDIA_ID,
+        userId: USER_ID,
         storageKey: "../outside.mp4",
         durationSeconds: 12,
       }),
@@ -97,6 +107,7 @@ describe("Video frame extraction", () => {
   it("extracts timestamped JPEG frames using real FFmpeg", async () => {
     const frames = await extractVideoFrames({
       mediaId: MEDIA_ID,
+      userId: USER_ID,
       storageKey,
       durationSeconds: 12,
     });
@@ -106,6 +117,7 @@ describe("Video frame extraction", () => {
 
     for (const [index, frame] of frames.entries()) {
       expect(frame.frameIndex).toBe(index);
+      expect(frame.sizeBytes).toBeGreaterThan(0);
       expect(frame.storageKey).toBe(
         `${MEDIA_ID}/frame-${String(index).padStart(3, "0")}.jpg`,
       );
@@ -118,6 +130,16 @@ describe("Video frame extraction", () => {
       expect(image.length).toBeGreaterThan(0);
       expect(image.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
     }
+
+    expect(quotaMocks.reserveGeneratedStorage).toHaveBeenCalledTimes(2);
+    expect(quotaMocks.reserveGeneratedStorage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        area: "video-frames",
+        mediaId: MEDIA_ID,
+        userId: USER_ID,
+        sizeBytes: expect.any(Number),
+      }),
+    );
   }, 120_000);
 
   it("removes partial output when extraction fails", async () => {
@@ -128,6 +150,7 @@ describe("Video frame extraction", () => {
     await expect(
       extractVideoFrames({
         mediaId: MEDIA_ID,
+        userId: USER_ID,
         storageKey: "missing-video.mp4",
         durationSeconds: 12,
       }),

@@ -54,7 +54,7 @@ flowchart TD
     subgraph Managed Data Services
         DB[(Neon PostgreSQL + pgvector)]
         REDIS[(Upstash Redis)]
-        R2[(Cloudflare R2)]
+        S3[(AWS S3)]
     end
 
     subgraph External Services
@@ -68,11 +68,11 @@ flowchart TD
 
     API --> DB
     API --> REDIS
-    API --> R2
+    API --> S3
 
     REDIS --> WORKER
     WORKER --> DB
-    WORKER --> R2
+    WORKER --> S3
     WORKER --> FACE
     WORKER --> GEMINI
 
@@ -111,7 +111,7 @@ flowchart TD
 - Handles asynchronous job queues and job coordination.
 - Use a Redis connection compatible with BullMQ, not merely a REST-based Redis integration. Verify the connection protocol and required Redis commands before adopting it.
 
-**Cloudflare R2**
+**AWS S3**
 
 - Stores original uploaded files, generated thumbnails and face crops.
 - Replaces deployment-local media storage.
@@ -145,10 +145,10 @@ Free Render web services have ephemeral filesystems. Files can disappear after r
 
 ### Target cloud storage
 
-Move these storage responsibilities to a private Cloudflare R2 bucket.
+Move these storage responsibilities to a private AWS S3 bucket.
 
 ```text
-MemoSphereAI R2 Bucket
+MemoSphereAI AWS S3 Bucket
 │
 ├── users/
 │   └── {userId}/
@@ -167,7 +167,7 @@ MemoSphereAI R2 Bucket
 
 - Keep the bucket private.
 - Never expose permanent public object URLs for private user media.
-- Generate short-lived signed URLs when access is authorized.
+- Stream private media through authenticated backend endpoints after validating ownership.
 - Validate ownership before reading, updating or deleting objects.
 - Preserve the existing media deletion lifecycle.
 - Delete related thumbnails and face crops when their original media is deleted.
@@ -176,14 +176,14 @@ MemoSphereAI R2 Bucket
 
 ### Migration requirement
 
-Introduce a storage interface so that local storage and R2 can use the same application-level operations.
+Introduce a storage interface so that local storage and AWS S3 can use the same application-level operations.
 
 ```text
 StorageService
     |
     ├── LocalStorageAdapter
     |
-    └── CloudflareR2Adapter
+    └── S3StorageAdapter
 ```
 
 This prevents cloud-storage logic from spreading throughout the application.
@@ -336,11 +336,10 @@ FIREBASE_PROJECT_ID=
 GEMINI_API_KEY=
 GEMINI_MODEL=
 
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=
-R2_ENDPOINT=
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_S3_BUCKET=
+AWS_REGION=
 
 FACE_SERVICE_URL=
 FACE_SERVICE_SECRET=
@@ -392,11 +391,11 @@ The exact variable names should be aligned with the existing application configu
 
 ### Phase D3 — Cloud Media Storage
 
-- [ ] Create a private Cloudflare R2 bucket.
-- [ ] Configure S3-compatible credentials.
-- [ ] Implement R2 storage adapter.
+- [ ] Create a private AWS S3 bucket.
+- [ ] Configure AWS S3 region, bucket and IAM credentials.
+- [ ] Configure and validate the existing AWS S3 storage adapter.
 - [ ] Preserve local storage adapter for development.
-- [ ] Implement secure signed URL generation.
+- [ ] Verify authenticated backend streaming and ownership checks for media retrieval.
 - [ ] Update upload and retrieval flows.
 - [ ] Update thumbnail and face-crop storage.
 - [ ] Verify media deletion and cleanup.
@@ -455,8 +454,8 @@ Security is mandatory even during the free deployment stage.
 - Firebase authentication must be verified by the backend.
 - Every database query involving personal data must enforce user ownership.
 - Never trust a user-supplied user ID for authorization.
-- Keep R2 buckets private.
-- Use short-lived signed URLs.
+- Keep AWS S3 buckets private.
+- Serve private media through authorized backend endpoints; never bypass ownership checks.
 - Never expose database, Redis or storage credentials to the frontend.
 - Use HTTPS for all external communication.
 - Configure secure session cookies.
@@ -499,7 +498,7 @@ Avoid storing sensitive user content in logs.
 | Render           | Free services spin down and have limited resources | Accept cold starts during initial testing |
 | Neon             | Limited compute and database storage               | Monitor usage and export backups          |
 | Upstash          | Limited Redis storage, commands and bandwidth      | Monitor queue usage                       |
-| Cloudflare R2    | Limited free storage and operations                | Monitor media growth                      |
+| AWS S3           | Usage-based storage and request charges            | Monitor AWS billing and media growth      |
 | Firebase         | Product-specific usage quotas                      | Monitor authentication usage              |
 | Gemini           | Model-specific free quotas and rate limits         | Add retries and usage tracking            |
 
@@ -527,7 +526,7 @@ The initial deployment should not become a permanent architectural limitation.
 | Face Service   | Render                  | Dedicated CPU/GPU infrastructure          |
 | Database       | Neon                    | Managed PostgreSQL with backups and HA    |
 | Redis          | Upstash                 | Dedicated managed Redis                   |
-| Object Storage | Cloudflare R2           | R2 or another S3-compatible provider      |
+| Object Storage | AWS S3                  | AWS S3                                     |
 | Monitoring     | Free-tier logs          | OpenTelemetry + centralized observability |
 | CI/CD          | GitHub Actions          | Expanded deployment pipelines             |
 
@@ -554,7 +553,7 @@ The initial deployment is considered complete when:
 3. The backend API is publicly reachable and securely configured.
 4. PostgreSQL and pgvector work on the hosted database.
 5. Redis and BullMQ process jobs successfully.
-6. Original media, thumbnails and face crops persist in R2.
+6. Original media, thumbnails and face crops persist in AWS S3.
 7. Image analysis and face processing work within available resources.
 8. People recognition and management work after deployment.
 9. Users cannot access another user's private data.
@@ -567,7 +566,7 @@ The initial deployment is considered complete when:
 ## 15. Official Provider Documentation
 
 - Cloudflare Pages: https://developers.cloudflare.com/pages/
-- Cloudflare R2: https://developers.cloudflare.com/r2/
+- AWS S3: https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html
 - Render Free Services: https://render.com/docs/free
 - Neon Pricing: https://neon.com/pricing
 - Neon pgvector: https://neon.com/docs/extensions/pgvector

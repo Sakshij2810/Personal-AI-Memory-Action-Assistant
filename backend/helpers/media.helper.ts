@@ -2,6 +2,7 @@
 
 import pool from "../config/db.js";
 import { UploadedImage } from "../types/types.js";
+import { reserveMediaQuota } from "../services/media-quota/media-quota.repository.js";
 
 // -------------------------------------------------------------------------- Helpers --------------------------------------------------------------------------
 
@@ -14,6 +15,8 @@ export const saveImageMetadata = async (
 
   try {
     await client.query("BEGIN");
+
+    await reserveMediaQuota(client, userId, "image", files);
 
     const uploadedImages = [];
 
@@ -63,6 +66,8 @@ export const saveDocumentMetadata = async (
 
   try {
     await client.query("BEGIN");
+
+    await reserveMediaQuota(client, userId, "document", files);
 
     const uploadedDocuments = [];
 

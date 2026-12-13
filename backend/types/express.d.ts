@@ -6,6 +6,7 @@ declare global {
       display_name: string | null;
       firebase_uid: string;
       created_at: string;
+      email_verified: boolean;
     }
 
     interface Request {

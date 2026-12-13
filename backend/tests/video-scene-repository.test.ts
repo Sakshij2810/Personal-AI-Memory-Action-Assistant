@@ -198,25 +198,43 @@ describe("Video scene repository integration tests", () => {
 
   it("rejects access from another user", async () => {
     const mediaId = await createProcessingVideo();
+    const otherUid = `video-scenes-other-${crypto.randomUUID()}`;
 
-    await expect(
-      persistVideoScenes({
-        mediaId,
-        userId: crypto.randomUUID(),
-        scenes: sampleScenes,
-      }),
-    ).rejects.toThrow("not found, not owned by user, or not processing");
-
-    const result = await pool.query(
+    const otherUser = await pool.query(
       `
-      SELECT video_processing_status
-      FROM media_files
-      WHERE id = $1
+      INSERT INTO users (firebase_uid, email, display_name)
+      VALUES ($1, $2, $3)
+      RETURNING id
       `,
-      [mediaId],
+      [otherUid, `${otherUid}@example.com`, "Other Video Scene Test User"],
     );
 
-    expect(result.rows[0].video_processing_status).toBe("processing");
+    const otherUserId = otherUser.rows[0].id;
+
+    try {
+      await expect(
+        persistVideoScenes({
+          mediaId,
+          userId: otherUserId,
+          scenes: sampleScenes,
+        }),
+      ).rejects.toThrow(
+        "Video record not found, not owned by user, or not processing.",
+      );
+
+      const result = await pool.query(
+        `
+        SELECT video_processing_status
+        FROM media_files
+        WHERE id = $1
+        `,
+        [mediaId],
+      );
+
+      expect(result.rows[0].video_processing_status).toBe("processing");
+    } finally {
+      await pool.query("DELETE FROM users WHERE id = $1", [otherUserId]);
+    }
   });
 
   it("rejects invalid and empty scene data", async () => {

@@ -90,7 +90,7 @@ describe("LocalStorageAdapter", () => {
     expect(stored?.lastModified).toBeInstanceOf(Date);
   });
 
-  it("matches literal key prefixes consistently with S3", async () => {
+  it("matches directory prefix boundaries consistently with S3", async () => {
     const siblingKey = `storage-adapter-testing/${path.posix.basename(storageKey)}`;
 
     await adapter.putFile({
@@ -106,7 +106,7 @@ describe("LocalStorageAdapter", () => {
       );
 
       expect(result.some((item) => item.key === storageKey)).toBe(true);
-      expect(result.some((item) => item.key === siblingKey)).toBe(true);
+      expect(result.some((item) => item.key === siblingKey)).toBe(false);
     } finally {
       await adapter.deleteFile("originals", siblingKey);
     }

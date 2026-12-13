@@ -6,6 +6,9 @@ import { getMediaStorage } from "../services/storage/storage.service.js";
 import pool from "../config/db.js";
 
 import type { ProcessFaceJobData } from "../queues/face.queue.js";
+import {
+  discardGeneratedStorageForMedia,
+} from "../services/media-quota/media-quota.repository.js";
 
 import {
   markFaceProcessingStarted,
@@ -23,7 +26,7 @@ import {
 } from "../services/faces/face-crop.service.js";
 import type { DetectedFaceInput } from "../services/faces/types.js";
 
-type DetectedFaceDetection = Omit<DetectedFaceInput, "cropKey">;
+type DetectedFaceDetection = Omit<DetectedFaceInput, "cropKey" | "cropSizeBytes">;
 
 interface PythonFace {
   face_number: number;
@@ -184,23 +187,24 @@ export const faceWorker = new Worker<ProcessFaceJobData>(
     const faces = validatePythonResponse(responseData);
 
     // 9. Generate visual crops from the ORIGINAL photograph.
-    const generatedCrops = await generateFaceCrops(imageBuffer, mediaId, faces);
+    const generatedCrops = await generateFaceCrops(imageBuffer, mediaId, userId, faces);
 
     const cropsByFaceNumber = new Map(
-      generatedCrops.map((crop) => [crop.faceNumber, crop.cropKey]),
+      generatedCrops.map((crop) => [crop.faceNumber, crop]),
     );
 
     // Attach each crop storage key to its detected face.
     const facesWithCrops = faces.map((face) => {
-      const cropKey = cropsByFaceNumber.get(face.faceNumber);
+      const crop = cropsByFaceNumber.get(face.faceNumber);
 
-      if (!cropKey) {
+      if (!crop) {
         throw new Error(`Face crop missing for face ${face.faceNumber}.`);
       }
 
       return {
         ...face,
-        cropKey,
+        cropKey: crop.cropKey,
+        cropSizeBytes: crop.sizeBytes,
       };
     });
 
@@ -209,6 +213,7 @@ export const faceWorker = new Worker<ProcessFaceJobData>(
 
     if (!saved) {
       await deleteFaceCropsForMedia(mediaId);
+      await discardGeneratedStorageForMedia("face-crops", mediaId, userId);
 
       console.log(
         `Media ${mediaId} was deleted before face results could be saved. Face crops cleaned up.`,

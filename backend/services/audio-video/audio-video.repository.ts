@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { reserveMediaQuota } from "../media-quota/media-quota.repository.js";
 
 export type AudioVideoKind = "audio" | "video";
 
@@ -51,32 +52,52 @@ export const saveAudioVideoMetadata = async (
     throw new Error("A valid media duration is required.");
   }
 
-  const result = await pool.query(
-    `
-    INSERT INTO media_files (
-      user_id,
-      filename,
-      storage_key,
-      mime_type,
-      file_size,
-      status,
-      duration_seconds,
-      ${columns.status}
-    )
-    VALUES ($1, $2, $3, $4, $5, 'uploaded', $6, 'pending')
-    RETURNING *
-    `,
-    [
-      input.userId,
-      input.filename,
-      input.storageKey,
-      input.mimeType,
-      input.fileSize,
-      input.durationSeconds,
-    ],
-  );
+  if (!Number.isSafeInteger(input.fileSize) || input.fileSize <= 0) {
+    throw new Error("A valid media file size is required.");
+  }
 
-  return result.rows[0];
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    await reserveMediaQuota(client, input.userId, kind, [
+      { size: input.fileSize },
+    ]);
+
+    const result = await client.query(
+      `
+      INSERT INTO media_files (
+        user_id,
+        filename,
+        storage_key,
+        mime_type,
+        file_size,
+        status,
+        duration_seconds,
+        ${columns.status}
+      )
+      VALUES ($1, $2, $3, $4, $5, 'uploaded', $6, 'pending')
+      RETURNING *
+      `,
+      [
+        input.userId,
+        input.filename,
+        input.storageKey,
+        input.mimeType,
+        input.fileSize,
+        input.durationSeconds,
+      ],
+    );
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 export const findAudioVideoJob = async (

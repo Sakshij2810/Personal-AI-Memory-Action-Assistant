@@ -258,6 +258,31 @@ describe("Media worker integration tests", () => {
     expect(thumbnailMetadata.format).toBe("webp");
     expect(thumbnailMetadata.width).toBe(300);
     expect(thumbnailMetadata.height).toBe(225);
+
+    const ledger = await pool.query(
+      `SELECT size_bytes
+       FROM media_storage_objects
+       WHERE area = 'thumbnails'
+         AND storage_key = $1
+         AND media_id = $2
+         AND user_id = $3`,
+      [media.thumbnail_key, mediaId, userId],
+    );
+
+    expect(ledger.rowCount).toBe(1);
+    expect(Number(ledger.rows[0].size_bytes)).toBeGreaterThan(0);
+
+    const reservations = await pool.query(
+      `SELECT 1
+       FROM media_storage_reservations
+       WHERE area = 'thumbnails'
+         AND storage_key = $1
+         AND media_id = $2
+         AND user_id = $3`,
+      [media.thumbnail_key, mediaId, userId],
+    );
+
+    expect(reservations.rowCount).toBe(0);
   });
 
   // ==================================================
@@ -321,6 +346,30 @@ describe("Media worker integration tests", () => {
     expect(metadata.format).toBe("webp");
     expect(metadata.width).toBe(300);
     expect(metadata.height).toBe(225);
+
+    const ledger = await pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM media_storage_objects
+       WHERE area = 'thumbnails'
+         AND storage_key = $1
+         AND media_id = $2
+         AND user_id = $3`,
+      [firstThumbnailKey, mediaId, userId],
+    );
+
+    expect(ledger.rows[0].count).toBe(1);
+
+    const reservations = await pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM media_storage_reservations
+       WHERE area = 'thumbnails'
+         AND storage_key = $1
+         AND media_id = $2
+         AND user_id = $3`,
+      [firstThumbnailKey, mediaId, userId],
+    );
+
+    expect(reservations.rows[0].count).toBe(0);
   });
 
   // ==================================================
@@ -469,6 +518,30 @@ describe("Media worker integration tests", () => {
       expect(
         await getMediaStorage().fileExists("thumbnails", `${mediaId}.webp`),
       ).toBe(false);
+
+      const ledger = await pool.query(
+        `SELECT 1
+         FROM media_storage_objects
+         WHERE area = 'thumbnails'
+           AND storage_key = $1
+           AND media_id = $2
+           AND user_id = $3`,
+        [`${mediaId}.webp`, mediaId, userId],
+      );
+
+      expect(ledger.rowCount).toBe(0);
+
+      const reservations = await pool.query(
+        `SELECT 1
+         FROM media_storage_reservations
+         WHERE area = 'thumbnails'
+           AND storage_key = $1
+           AND media_id = $2
+           AND user_id = $3`,
+        [`${mediaId}.webp`, mediaId, userId],
+      );
+
+      expect(reservations.rowCount).toBe(0);
     } finally {
       // Never leave the worker blocked if an assertion fails.
       releaseToFile();

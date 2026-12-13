@@ -29,6 +29,7 @@ const envSchema = z
     // Authentication
     JWT_SECRET: z.string().min(1),
     BETA_MAX_USERS: z.coerce.number().int().positive().max(1000000).default(100),
+    ADMIN_EMAILS: z.string().default(""),
 
     // Database
     DATABASE_URL: z.string().min(1),

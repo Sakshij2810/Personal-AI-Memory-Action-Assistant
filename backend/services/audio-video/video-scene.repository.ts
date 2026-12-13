@@ -1,5 +1,10 @@
 import path from "node:path";
 import pool from "../../config/db.js";
+import {
+  acquireUserQuotaLock,
+  finalizeGeneratedStorageReservations,
+  type GeneratedStorageInput,
+} from "../media-quota/media-quota.repository.js";
 
 export interface VideoSceneInput {
   sceneIndex: number;
@@ -13,6 +18,7 @@ export async function persistVideoScenes(input: {
   mediaId: string;
   userId: string;
   scenes: VideoSceneInput[];
+  generatedStorage?: GeneratedStorageInput[];
 }): Promise<number> {
   if (!input.mediaId || !input.userId || input.scenes.length === 0) {
     throw new Error("Video scene persistence requires media and scene data.");
@@ -48,6 +54,7 @@ export async function persistVideoScenes(input: {
 
   try {
     await client.query("BEGIN");
+    await acquireUserQuotaLock(client, input.userId);
 
     const mediaResult = await client.query(
       `
@@ -115,6 +122,24 @@ export async function persistVideoScenes(input: {
           scene.description.trim(),
           scene.frameStorageKey,
         ],
+      );
+    }
+
+    if (input.generatedStorage) {
+      if (
+        input.generatedStorage.some(
+          (item) =>
+            item.area !== "video-frames" ||
+            item.mediaId !== input.mediaId ||
+            item.userId !== input.userId,
+        )
+      ) {
+        throw new Error("Invalid generated video frame accounting data.");
+      }
+
+      await finalizeGeneratedStorageReservations(
+        client,
+        input.generatedStorage,
       );
     }
 

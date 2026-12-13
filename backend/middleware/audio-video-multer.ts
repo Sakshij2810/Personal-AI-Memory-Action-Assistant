@@ -16,7 +16,7 @@ export const AUDIO_LIMITS = {
 } as const;
 
 export const VIDEO_LIMITS = {
-  fileSize: 1024 * 1024 * 1024,
+  fileSize: 100 * 1024 * 1024,
   durationSeconds: 30 * 60,
 } as const;
 

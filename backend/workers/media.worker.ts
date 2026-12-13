@@ -9,6 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getMediaStorage } from "../services/storage/storage.service.js";
 import {
+  reserveGeneratedStorage,
+  finalizeGeneratedStorage,
+  releaseGeneratedStorage,
+} from "../services/media-quota/media-quota.repository.js";
+import {
   recoverStuckProcessingJobs,
   recoverUnqueuedMediaJobs,
 } from "../helpers/thumbnail.helper.js";
@@ -94,46 +99,85 @@ export const mediaWorker = new Worker(
         },
       );
 
-      await storage.putFile({
-        area: "thumbnails",
-        key: thumbnailKey,
-        sourcePath: thumbnailPath,
-        contentType: "image/webp",
-      });
+      const reservation = {
+        area: "thumbnails" as const,
+        storageKey: thumbnailKey,
+        mediaId,
+        userId,
+        sizeBytes: generated.thumbnailSize,
+      };
 
-      let updateResult;
-      try {
-        updateResult = await pool.query(
-          `UPDATE media_files
-           SET thumbnail_key = $1,
-               width = $2,
-               height = $3,
-               format = $4,
-               processing_status = 'completed',
-               processing_started_at = NULL,
-               updated_at = NOW()
-           WHERE id = $5 AND user_id = $6
-           RETURNING id`,
-          [
-            thumbnailKey,
-            generated.metadata.width ?? null,
-            generated.metadata.height ?? null,
-            generated.metadata.format ?? null,
-            mediaId,
+      await reserveGeneratedStorage(reservation);
+
+      let finalized = false;
+      let putAttempted = false;
+
+      const cleanupThumbnail = async () => {
+        try {
+          await storage.deleteFile("thumbnails", thumbnailKey);
+
+          await pool.query(
+            `DELETE FROM media_storage_objects
+             WHERE area = 'thumbnails'
+               AND storage_key = $1
+               AND media_id = $2
+               AND user_id = $3`,
+            [thumbnailKey, mediaId, userId],
+          );
+
+          await releaseGeneratedStorage({
+            area: "thumbnails",
+            storageKey: thumbnailKey,
             userId,
-          ],
-        );
-      } catch (error) {
-        await storage.deleteFile("thumbnails", thumbnailKey).catch((cleanupError) => {
-          console.error("Failed to clean up uploaded thumbnail:", cleanupError);
-        });
-        throw error;
-      }
+          });
+        } catch (cleanupError) {
+          console.error(
+            "Thumbnail cleanup failed; retaining quota accounting:",
+            cleanupError,
+          );
 
-      if (updateResult.rowCount === 0) {
-        await storage.deleteFile("thumbnails", thumbnailKey);
-        console.log(`Media \${mediaId} was deleted during processing.`);
-        return { success: true, skipped: true, mediaId };
+          if (putAttempted && !finalized) {
+            try {
+              await finalizeGeneratedStorage(reservation);
+              finalized = true;
+            } catch (accountingError) {
+              console.error(
+                "Could not finalize thumbnail quota accounting:",
+                accountingError,
+              );
+            }
+          }
+        }
+      };
+
+      try {
+        putAttempted = true;
+        await storage.putFile({
+          area: "thumbnails",
+          key: thumbnailKey,
+          sourcePath: thumbnailPath,
+          contentType: "image/webp",
+        });
+
+        const finalizedSuccessfully = await finalizeGeneratedStorage(
+          reservation,
+          {
+            width: generated.metadata.width ?? null,
+            height: generated.metadata.height ?? null,
+            format: generated.metadata.format ?? null,
+          },
+        );
+
+        if (!finalizedSuccessfully) {
+          await cleanupThumbnail();
+          console.log(`Media ${mediaId} was deleted during processing.`);
+          return { success: true, skipped: true, mediaId };
+        }
+
+        finalized = true;
+      } catch (error) {
+        await cleanupThumbnail();
+        throw error;
       }
 
       console.log(`Media \${mediaId} processed successfully!`);

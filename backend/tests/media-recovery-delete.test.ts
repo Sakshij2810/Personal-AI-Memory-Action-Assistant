@@ -32,6 +32,11 @@ import {
 import { getMediaStorage } from "../services/storage/storage.service.js";
 import type { StorageArea } from "../services/storage/storage.types.js";
 import { env } from "../lib/env.js";
+import {
+  claimMediaDeletionJob,
+  completeMediaDeletionJob,
+  retryMediaDeletionJob,
+} from "../services/media-quota/media-deletion.repository.js";
 
 describe("Media recovery and deletion integration tests", () => {
   let userId: string;
@@ -223,6 +228,12 @@ describe("Media recovery and deletion integration tests", () => {
     vi.restoreAllMocks();
 
     await removeMediaFiles();
+
+    // Deletion jobs intentionally survive media and user deletion.
+    await pool.query(
+      "DELETE FROM media_deletion_jobs WHERE user_id = $1",
+      [userId],
+    );
 
     await pool.query("DELETE FROM users WHERE id = $1", [userId]);
 
@@ -525,6 +536,26 @@ describe("Media recovery and deletion integration tests", () => {
 
       expect(dbResult.rowCount).toBe(0);
 
+      const deletionJobResult = await pool.query<{
+        status: string;
+        attempts: number;
+        lease_token: string | null;
+        completed_at: Date | null;
+      }>(
+        `SELECT status, attempts, lease_token, completed_at
+         FROM media_deletion_jobs
+         WHERE user_id = $1 AND media_id = $2`,
+        [userId, media.id],
+      );
+
+      expect(deletionJobResult.rows).toHaveLength(1);
+      expect(deletionJobResult.rows[0]).toMatchObject({
+        status: "completed",
+        attempts: 1,
+        lease_token: null,
+      });
+      expect(deletionJobResult.rows[0].completed_at).not.toBeNull();
+
       expect(
         await getMediaStorage().fileExists("originals", originalKey),
       ).toBe(false);
@@ -824,6 +855,147 @@ describe("Media recovery and deletion integration tests", () => {
       expect(dbResult.rowCount).toBe(1);
     });
 
+    it("reclaims expired deletion leases and rejects stale lease tokens", async () => {
+      const mediaId = crypto.randomUUID();
+      const initialLeaseToken = crypto.randomUUID();
+
+      const inserted = await pool.query<{ id: string }>(
+        `INSERT INTO media_deletion_jobs (
+           user_id,
+           media_id,
+           objects,
+           prefixes,
+           status,
+           attempts,
+           available_at,
+           lease_token
+         )
+         VALUES (
+           $1, $2, '[]'::jsonb, '[]'::jsonb,
+           'processing', 1,
+           NOW() - INTERVAL '1 second',
+           $3
+         )
+         RETURNING id`,
+        [userId, mediaId, initialLeaseToken],
+      );
+
+      const jobId = Number(inserted.rows[0].id);
+
+      const firstClaim = await claimMediaDeletionJob();
+
+      expect(firstClaim).not.toBeNull();
+      expect(firstClaim).toMatchObject({
+        id: jobId,
+        attempts: 2,
+      });
+      expect(firstClaim!.leaseToken).not.toBe(initialLeaseToken);
+
+      await pool.query(
+        `UPDATE media_deletion_jobs
+         SET available_at = NOW() - INTERVAL '1 second'
+         WHERE id = $1`,
+        [jobId],
+      );
+
+      const secondClaim = await claimMediaDeletionJob();
+
+      expect(secondClaim).not.toBeNull();
+      expect(secondClaim).toMatchObject({
+        id: jobId,
+        attempts: 3,
+      });
+      expect(secondClaim!.leaseToken).not.toBe(firstClaim!.leaseToken);
+
+      await expect(
+        completeMediaDeletionJob(jobId, firstClaim!.leaseToken),
+      ).rejects.toThrow("no longer owned");
+
+      await expect(
+        retryMediaDeletionJob(
+          jobId,
+          firstClaim!.leaseToken,
+          new Error("Stale worker failure"),
+        ),
+      ).rejects.toThrow("no longer owned");
+
+      const currentJob = await pool.query<{
+        status: string;
+        attempts: number;
+        lease_token: string;
+      }>(
+        `SELECT status, attempts, lease_token
+         FROM media_deletion_jobs
+         WHERE id = $1`,
+        [jobId],
+      );
+
+      expect(currentJob.rows[0]).toMatchObject({
+        status: "processing",
+        attempts: 3,
+        lease_token: secondClaim!.leaseToken,
+      });
+
+      await completeMediaDeletionJob(jobId, secondClaim!.leaseToken);
+    });
+
+    it("quarantines malformed deletion jobs without claiming them", async () => {
+      const mediaId = crypto.randomUUID();
+
+      const inserted = await pool.query<{ id: string }>(
+        `INSERT INTO media_deletion_jobs (
+           user_id,
+           media_id,
+           objects,
+           prefixes,
+           status,
+           attempts,
+           available_at
+         )
+         VALUES (
+           $1, $2,
+           '[{"area":"originals","key":"../unsafe.png"}]'::jsonb,
+           '[]'::jsonb,
+           'pending',
+           0,
+           NOW() - INTERVAL '1 second'
+         )
+         RETURNING id`,
+        [userId, mediaId],
+      );
+
+      const jobId = Number(inserted.rows[0].id);
+
+      const claimed = await claimMediaDeletionJob();
+
+      expect(claimed).toBeNull();
+
+      const result = await pool.query<{
+        status: string;
+        attempts: number;
+        lease_token: string | null;
+        last_error: string | null;
+        available_at: Date;
+      }>(
+        `SELECT status, attempts, lease_token, last_error, available_at
+         FROM media_deletion_jobs
+         WHERE id = $1`,
+        [jobId],
+      );
+
+      expect(result.rows[0]).toMatchObject({
+        status: "failed",
+        attempts: 0,
+        lease_token: null,
+      });
+      expect(result.rows[0].last_error).toContain(
+        "Invalid storage object in deletion job",
+      );
+      expect(result.rows[0].available_at.getTime()).toBeGreaterThan(
+        Date.now() + 5 * 60 * 60 * 1000,
+      );
+    });
+
     it("reports partial cleanup when deleting the original file fails", async () => {
       const originalKey = `${crypto.randomUUID()}.png`;
       const thumbnailKey = `${crypto.randomUUID()}.webp`;
@@ -878,6 +1050,31 @@ describe("Media recovery and deletion integration tests", () => {
       );
 
       expect(dbResult.rowCount).toBe(0);
+
+      const deletionJobResult = await pool.query<{
+        status: string;
+        attempts: number;
+        last_error: string | null;
+        lease_token: string | null;
+        available_at: Date;
+      }>(
+        `SELECT status, attempts, last_error, lease_token, available_at
+         FROM media_deletion_jobs
+         WHERE user_id = $1 AND media_id = $2`,
+        [userId, media.id],
+      );
+
+      expect(deletionJobResult.rows).toHaveLength(1);
+      expect(deletionJobResult.rows[0]).toMatchObject({
+        status: "failed",
+        attempts: 1,
+        lease_token: null,
+      });
+      expect(deletionJobResult.rows[0].last_error).toContain(
+        "Immediate media cleanup failed",
+      );
+      expect(new Date(deletionJobResult.rows[0].available_at).getTime())
+        .toBeGreaterThan(Date.now());
 
       deleteFileSpy.mockRestore();
 

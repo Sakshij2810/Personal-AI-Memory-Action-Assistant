@@ -254,6 +254,7 @@ describe("Video processing worker integration tests", () => {
 
     expect(extractVideoFrames).toHaveBeenCalledWith({
       mediaId,
+      userId,
       storageKey,
       durationSeconds: 20,
     });
@@ -355,6 +356,7 @@ describe("Video processing worker integration tests", () => {
 
       expect(extractVideoFrames).toHaveBeenCalledWith({
         mediaId,
+        userId,
         storageKey: unsafeStorageKey,
         durationSeconds: 20,
       });

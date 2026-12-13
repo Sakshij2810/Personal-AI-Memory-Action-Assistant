@@ -259,7 +259,6 @@ describe("S3StorageAdapter", () => {
 
     expect(result.map((item) => item.key)).toEqual([
       "user-1/a.txt",
-      "user-10/b.txt",
     ]);
   });
 

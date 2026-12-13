@@ -4,6 +4,10 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 
 import { getMediaStorage } from "../../../services/storage/storage.service.js";
+import {
+  reserveGeneratedStorage,
+  releaseGeneratedStorage,
+} from "../../../services/media-quota/media-quota.repository.js";
 
 const TARGET_INTERVAL_SECONDS = 10;
 const MAX_FRAMES = 30;
@@ -14,6 +18,7 @@ export interface ExtractedVideoFrame {
   frameIndex: number;
   timestampSeconds: number;
   storageKey: string;
+  sizeBytes: number;
 }
 
 function validateMediaId(mediaId: string): void {
@@ -104,6 +109,7 @@ function runFfmpeg(args: string[]): Promise<void> {
 
 export async function extractVideoFrames(input: {
   mediaId: string;
+  userId: string;
   storageKey: string;
   durationSeconds: number;
 }): Promise<ExtractedVideoFrame[]> {
@@ -119,6 +125,12 @@ export async function extractVideoFrames(input: {
   );
   const storage = getMediaStorage();
   const uploadedKeys: string[] = [];
+  const reservedKeys: string[] = [];
+
+  if (!input.userId) {
+    await fs.rm(temporaryDirectory, { recursive: true, force: true });
+    throw new Error("Invalid video frame quota owner.");
+  }
 
   try {
     return await storage.withLocalFile(
@@ -157,6 +169,19 @@ export async function extractVideoFrames(input: {
             );
           }
 
+          const sizeBytes = frameStats.size;
+
+          await reserveGeneratedStorage({
+            area: "video-frames",
+            storageKey,
+            mediaId: input.mediaId,
+            userId: input.userId,
+            sizeBytes,
+          });
+
+          reservedKeys.push(storageKey);
+          uploadedKeys.push(storageKey);
+
           await storage.putFile({
             area: "video-frames",
             key: storageKey,
@@ -164,12 +189,11 @@ export async function extractVideoFrames(input: {
             contentType: "image/jpeg",
           });
 
-          uploadedKeys.push(storageKey);
-
           frames.push({
             frameIndex,
             timestampSeconds,
             storageKey,
+            sizeBytes,
           });
         }
 
@@ -177,9 +201,18 @@ export async function extractVideoFrames(input: {
       },
     );
   } catch (error) {
-    await Promise.allSettled(
-      uploadedKeys.map((key) => storage.deleteFile("video-frames", key)),
-    );
+    await Promise.allSettled([
+      ...uploadedKeys.map((key) =>
+        storage.deleteFile("video-frames", key),
+      ),
+      ...reservedKeys.map((key) =>
+        releaseGeneratedStorage({
+          area: "video-frames",
+          storageKey: key,
+          userId: input.userId,
+        }),
+      ),
+    ]);
     throw error;
   } finally {
     await fs.rm(temporaryDirectory, { recursive: true, force: true });

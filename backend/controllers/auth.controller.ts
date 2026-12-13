@@ -6,6 +6,7 @@ import { app } from "../config/firebase.js";
 import pool from "../config/db.js";
 import redis from "../shared/redis/redis.js";
 import { env } from "../lib/env.js";
+import { isAdminEmail } from "../lib/admin.js";
 
 // login
 export const GoogleAuth = async (req: Request, res: Response) => {
@@ -119,6 +120,7 @@ export const GoogleAuth = async (req: Request, res: Response) => {
         display_name: user.display_name,
         firebase_uid: user.firebase_uid,
         created_at: user.created_at,
+        email_verified: decoded.email_verified === true,
       }),
       "EX",
       7 * 24 * 60 * 60,
@@ -136,7 +138,10 @@ export const GoogleAuth = async (req: Request, res: Response) => {
 
     return res.status(200).json({
       success: true,
-      user,
+      user: {
+        ...user,
+        is_admin: isAdminEmail(user.email, decoded.email_verified === true),
+      },
     });
   } catch (error) {
     console.error("Google authentication error:", error);
@@ -184,7 +189,17 @@ export const logOut = async (req: Request, res: Response) => {
 // get current user
 export const getCurrentUser = async (req: Request, res: Response) => {
   try {
-    return res.status(200).json({ success: true, user: req.user });
+    const user = req.user;
+
+    return res.status(200).json({
+      success: true,
+      user: user
+        ? {
+            ...user,
+            is_admin: isAdminEmail(user.email, user.email_verified),
+          }
+        : null,
+    });
   } catch (error) {
     console.log("get current user error: ", error);
     return res

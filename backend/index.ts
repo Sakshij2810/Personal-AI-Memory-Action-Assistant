@@ -1,9 +1,122 @@
 import "dotenv/config";
 import app from "./app.js";
 import pool from "./config/db.js";
+import redis from "./shared/redis/redis.js";
+import bullmqRedis from "./shared/redis/bullmq-connection.js";
 import { env } from "./lib/env.js";
 
 const PORT = env.PORT || 8000;
+
+const workerClosers: Array<() => Promise<void>> = [];
+
+async function startWorkers(): Promise<void> {
+  const media = await import("./workers/media.worker.js");
+  workerClosers.push(media.closeMediaWorker);
+
+  const analysis = await import("./workers/analysis.worker.js");
+  workerClosers.push(analysis.closeAnalysisWorker);
+
+  const face = await import("./workers/face.worker.js");
+  workerClosers.push(face.closeFaceWorker);
+
+  const embedding = await import("./workers/embedding.worker.js");
+  workerClosers.push(embedding.closeEmbeddingWorker);
+
+  const document = await import("./workers/document.worker.js");
+  workerClosers.push(document.closeDocumentWorker);
+
+  const audio = await import("./workers/audio.worker.js");
+  workerClosers.push(audio.closeAudioWorker);
+
+  const video = await import("./workers/video.worker.js");
+  workerClosers.push(video.closeVideoWorker);
+
+  const deletion = await import("./workers/media-deletion.worker.js");
+  workerClosers.push(deletion.closeMediaDeletionWorker);
+}
+
+let httpServer: ReturnType<typeof app.listen> | undefined;
+let shutdownPromise: Promise<void> | undefined;
+
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  if (shutdownPromise) return shutdownPromise;
+
+  shutdownPromise = (async () => {
+    console.log(`Received ${signal}. Starting graceful shutdown...`);
+
+    let shutdownFailed = false;
+
+    // Stop accepting new HTTP requests before draining background work.
+    if (httpServer) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          httpServer!.close((error) => {
+            if (error) reject(error);
+            else resolve();
+          });
+        });
+        console.log("HTTP server closed.");
+      } catch (error) {
+        shutdownFailed = true;
+        console.error("HTTP server shutdown failed:", error);
+      }
+    }
+
+    // Stop workers and wait for their active jobs to finish.
+    const workerResults = await Promise.allSettled(
+      workerClosers.map((closeWorker) => closeWorker()),
+    );
+
+    workerResults.forEach((result, index) => {
+      if (result.status === "rejected") {
+        shutdownFailed = true;
+        console.error(`Worker ${index + 1} shutdown failed:`, result.reason);
+      }
+    });
+
+    // Close every queue independently, even if one import or close fails.
+    const queueResults = await Promise.allSettled([
+      import("./queues/media.queue.js").then((m) => m.default.close()),
+      import("./queues/analysis.queue.js").then((m) => m.default.close()),
+      import("./queues/face.queue.js").then((m) => m.faceQueue.close()),
+      import("./queues/embedding.queue.js").then((m) => m.default.close()),
+      import("./queues/document-processing.queue.js").then((m) => m.default.close()),
+      import("./queues/audio-processing.queue.js").then((m) => m.default.close()),
+      import("./queues/video-processing.queue.js").then((m) => m.default.close()),
+    ]);
+
+    queueResults.forEach((result, index) => {
+      if (result.status === "rejected") {
+        shutdownFailed = true;
+        console.error(`Queue ${index + 1} shutdown failed:`, result.reason);
+      }
+    });
+
+    // Shared connections must remain available until workers and queues close.
+    const connectionResults = await Promise.allSettled([
+      redis.quit(),
+      bullmqRedis.quit(),
+      pool.end(),
+    ]);
+
+    connectionResults.forEach((result, index) => {
+      if (result.status === "rejected") {
+        shutdownFailed = true;
+        console.error(`Connection ${index + 1} shutdown failed:`, result.reason);
+      }
+    });
+
+    process.exitCode = shutdownFailed ? 1 : 0;
+
+    console.log(
+      shutdownFailed
+        ? "Graceful shutdown completed with errors."
+        : "Graceful shutdown completed successfully.",
+    );
+  })();
+
+  return shutdownPromise;
+}
 
 async function startServer() {
   if (!env.DATABASE_URL) {
@@ -18,28 +131,27 @@ async function startServer() {
 
   console.log("PostgreSQL connected successfully!");
 
-  // Start all background workers.
-  await Promise.all([
-    import("./workers/media.worker.js"),
-    import("./workers/analysis.worker.js"),
-    import("./workers/face.worker.js"),
-    import("./workers/embedding.worker.js"),
-    import("./workers/document.worker.js"),
-    import("./workers/audio.worker.js"),
-    import("./workers/video.worker.js"),
-  ]);
+  await startWorkers();
 
   console.log("All background workers initialized.");
 
-  app.listen(PORT, () => {
+  httpServer = app.listen(PORT, () => {
     console.log(`Server is running on PORT ${PORT}`);
   });
 }
 
-startServer().catch((error) => {
-  console.log(error);
-  console.error("Could not start the server:", error.message);
-  process.exit(1);
+process.once("SIGTERM", () => {
+  void shutdown("SIGTERM");
+});
+
+process.once("SIGINT", () => {
+  void shutdown("SIGINT");
+});
+
+startServer().catch(async (error) => {
+  console.error("Could not start the server:", error);
+  await shutdown("SIGTERM");
+  process.exitCode = 1;
 });
 
 // index.ts : starts the actual server.

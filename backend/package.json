@@ -10,7 +10,12 @@
     "lint:fix": "eslint . --fix",
     "dev": "tsx watch index.ts",
     "start": "node dist/index.js",
-    "build": "tsc"
+    "build": "tsc",
+    "db:migrate": "node --env-file=.env --import tsx scripts/migrate.ts",
+    "db:migrate:dry": "node --env-file=.env --import tsx scripts/migrate.ts --dry-run",
+    "db:migrate:status": "node --env-file=.env --import tsx scripts/migration-status.ts",
+    "db:migrate:status:test": "node --env-file=.env.test --import tsx scripts/migration-status.ts",
+    "db:adopt:development": "node --env-file=.env --import tsx scripts/adopt-development-database.ts"
   },
   "author": "",
   "license": "ISC",

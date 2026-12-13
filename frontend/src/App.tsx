@@ -23,6 +23,7 @@ import VoiceDiagnostics from "./views/MemoryChat/VoiceDiagnostics";
 import DocumentIntelligence from "./views/DocumentIntelligence/DocumentIntelligence";
 import MediaLibrary from "./views/MediaLibrary/MediaLibrary";
 import { useTheme } from "./contexts/ThemeContext";
+import AdminDashboard from "./views/Admin/AdminDashboard";
 
 // ---------------------------- PersonGallery Route ----------------------------
 function PersonGalleryRoute() {
@@ -100,6 +101,18 @@ function App() {
             user ? <PageLayout user={user} /> : <Navigate to="/" replace />
           }
         >
+          {/* ------------------- Admin Dashboard ------------------- */}
+          <Route
+            path={REACT_APP_NAV_ROUTES.admin}
+            element={
+              user?.is_admin ? (
+                <AdminDashboard />
+              ) : (
+                <Navigate to={REACT_APP_NAV_ROUTES.dashboard} replace />
+              )
+            }
+          />
+
           {/* ------------------- Dashboard ------------------- */}
           <Route
             path={REACT_APP_NAV_ROUTES.dashboard}

@@ -13,6 +13,7 @@ export interface DetectedFaceInput {
   detectionConfidence: number;
   embedding: number[];
   cropKey: string;
+  cropSizeBytes: number;
 }
 
 export interface SimilarFace {

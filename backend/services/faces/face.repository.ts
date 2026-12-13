@@ -2,6 +2,10 @@
 
 import pool from "../../config/db.js";
 import {
+  acquireUserQuotaLock,
+  finalizeGeneratedStorageReservations,
+} from "../media-quota/media-quota.repository.js";
+import {
   DetectedFaceInput,
   FaceCandidateGroup,
   FaceGroupingResult,
@@ -38,6 +42,7 @@ export const saveDetectedFaces = async (
 
   try {
     await client.query("BEGIN");
+    await acquireUserQuotaLock(client, userId);
 
     const mediaResult = await client.query(
       `
@@ -99,6 +104,17 @@ export const saveDetectedFaces = async (
       WHERE id = $1 AND user_id = $2
       `,
       [mediaId, userId],
+    );
+
+    await finalizeGeneratedStorageReservations(
+      client,
+      faces.map((face) => ({
+        area: "face-crops" as const,
+        storageKey: face.cropKey,
+        mediaId,
+        userId,
+        sizeBytes: face.cropSizeBytes,
+      })),
     );
 
     await client.query("COMMIT");

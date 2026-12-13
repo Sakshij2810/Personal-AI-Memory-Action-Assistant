@@ -3,13 +3,18 @@ import os from "node:os";
 import path from "node:path";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { getMediaStorage } from "../storage/storage.service.js";
+import {
+  reserveGeneratedStorage,
+  releaseGeneratedStorage,
+} from "../media-quota/media-quota.repository.js";
 import type { DetectedFaceInput } from "./types.js";
 
-type FaceCropInput = Omit<DetectedFaceInput, "cropKey">;
+type FaceCropInput = Omit<DetectedFaceInput, "cropKey" | "cropSizeBytes">;
 
 export interface GeneratedFaceCrop {
   faceNumber: number;
   cropKey: string;
+  sizeBytes: number;
 }
 
 const clamp = (value: number, min: number, max: number) =>
@@ -38,6 +43,7 @@ const getCropRegion = (
 export const generateFaceCrops = async (
   imageBuffer: Buffer,
   mediaId: string,
+  userId: string,
   faces: FaceCropInput[],
 ): Promise<GeneratedFaceCrop[]> => {
   if (faces.length === 0) return [];
@@ -71,22 +77,44 @@ export const generateFaceCrops = async (
         .toBuffer();
 
       await writeFile(temporaryPath, cropBuffer);
+
+      const crop = {
+        faceNumber: face.faceNumber,
+        cropKey,
+        sizeBytes: cropBuffer.length,
+      };
+
+      await reserveGeneratedStorage({
+        area: "face-crops",
+        storageKey: cropKey,
+        mediaId,
+        userId,
+        sizeBytes: crop.sizeBytes,
+      });
+
+      // Track after reservation and before storage write so partial writes
+      // and failed uploads both release their reservation.
+      generatedCrops.push(crop);
+
       await storage.putFile({
         area: "face-crops",
         key: cropKey,
         sourcePath: temporaryPath,
         contentType: "image/webp",
       });
-
-      generatedCrops.push({ faceNumber: face.faceNumber, cropKey });
     }
 
     return generatedCrops;
   } catch (error) {
     await Promise.allSettled(
-      generatedCrops.map((crop) =>
+      generatedCrops.flatMap((crop) => [
         storage.deleteFile("face-crops", crop.cropKey),
-      ),
+        releaseGeneratedStorage({
+          area: "face-crops",
+          storageKey: crop.cropKey,
+          userId,
+        }),
+      ]),
     );
     throw error;
   } finally {
@@ -98,7 +126,7 @@ export const deleteFaceCropsForMedia = async (mediaId: string) => {
   if (
     !mediaId ||
     mediaId.includes("/") ||
-    mediaId.includes("\\\\") ||
+    mediaId.includes("\\") ||
     mediaId === "." ||
     mediaId === ".."
   ) {

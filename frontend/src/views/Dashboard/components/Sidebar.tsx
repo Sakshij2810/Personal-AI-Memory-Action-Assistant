@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { GiArtificialHive, GiTwoCoins } from "react-icons/gi";
-import { FiLogOut, FiPlus, FiSidebar } from "react-icons/fi";
+import { FiLogOut, FiPlus, FiSidebar, FiShield } from "react-icons/fi";
 
 import { REACT_APP_NAV_ROUTES } from "../../../Router/AppNavigation";
 import type { User } from "../../../types/user";
@@ -215,6 +215,30 @@ const Sidebar = ({ user }: SidebarProps) => {
           );
         })}
       </nav>
+
+      {/* Admin navigation: shown only to verified admins */}
+      {user?.is_admin && (
+        <>
+          <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-widest theme-text-muted">
+            Administration
+          </div>
+          <nav className="px-2.5 pb-3">
+            <motion.button
+              onClick={() => {
+                navigate(REACT_APP_NAV_ROUTES.admin);
+                setMobileOpen(false);
+              }}
+              whileHover={{ x: sidebarOpen ? 3 : 0 }}
+              className={`w-full flex items-center gap-2.5 rounded-lg py-2 text-xs font-medium theme-text-secondary hover:theme-text theme-hover cursor-pointer ${
+                sidebarOpen ? "px-2.5" : "justify-center px-0"
+              }`}
+            >
+              <FiShield size={15} />
+              {sidebarOpen && <span>Admin Dashboard</span>}
+            </motion.button>
+          </nav>
+        </>
+      )}
 
       {/* section : bottom coins and logout */}
       <div className="border-t theme-border p-2.5 shrink-0">

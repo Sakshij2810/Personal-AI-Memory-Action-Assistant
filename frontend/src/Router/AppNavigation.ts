@@ -2,6 +2,7 @@
 
 export const REACT_APP_NAV_ROUTES = {
   dashboard: "/dashboard",
+  admin: "/admin",
 
   // Media
   upload_images: "/upload-images",

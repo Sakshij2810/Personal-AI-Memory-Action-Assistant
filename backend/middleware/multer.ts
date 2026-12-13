@@ -10,6 +10,11 @@ fs.mkdirSync(uploadPath, { recursive: true });
 
 const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp"];
 
+export const IMAGE_LIMITS = {
+  fileSize: 10 * 1024 * 1024,
+  files: 20,
+} as const;
+
 const mimeExtensions: Record<string, string> = {
   "image/jpeg": ".jpg",
   "image/png": ".png",
@@ -41,7 +46,7 @@ export const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 20 * 1024 * 1024,
-    files: 20,
+    fileSize: IMAGE_LIMITS.fileSize,
+    files: IMAGE_LIMITS.files,
   },
 });

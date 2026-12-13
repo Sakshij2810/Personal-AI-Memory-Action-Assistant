@@ -198,7 +198,7 @@ export const getFaceImage = async (req: Request, res: Response) => {
     const imageBuffer = await storage.getFile("face-crops", cropKey);
 
     res.setHeader("Content-Type", "image/webp");
-    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("Cache-Control", "private, no-store");
 
     return res.status(200).send(imageBuffer);
   } catch (error) {

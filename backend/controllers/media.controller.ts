@@ -3,6 +3,18 @@
 import { type Request, type Response } from "express";
 import fs from "node:fs/promises";
 import pool from "../config/db.js";
+import {
+  acquireUserQuotaLock,
+  MediaQuotaExceededError,
+} from "../services/media-quota/media-quota.repository.js";
+import {
+  enqueueMediaDeletionJob,
+  renewMediaDeletionLease,
+  completeMediaDeletionJob,
+  retryMediaDeletionJob,
+  type MediaDeletionObject,
+  type MediaDeletionPrefix,
+} from "../services/media-quota/media-deletion.repository.js";
 import path from "node:path";
 import { saveImageMetadata, saveDocumentMetadata } from "../helpers/media.helper.js";
 import { enqueueMediaProcessingJobs } from "../helpers/thumbnail.helper.js";
@@ -24,6 +36,25 @@ import {
   deleteStoredFiles,
   storeStagedFiles,
 } from "../services/storage/upload-staging.service.js";
+
+const respondToUploadError = (
+  res: Response,
+  error: unknown,
+  fallbackMessage: string,
+) => {
+  if (error instanceof MediaQuotaExceededError) {
+    return res.status(error.statusCode).json({
+      success: false,
+      code: error.code,
+      message: error.message,
+    });
+  }
+
+  return res.status(500).json({
+    success: false,
+    message: fallbackMessage,
+  });
+};
 
 // Audio and video uploads
 
@@ -103,10 +134,11 @@ const uploadAudioVideo = async (
   } catch (error) {
     console.error(`${kind} upload error:`, error);
 
-    return res.status(500).json({
-      success: false,
-      message: `Failed to save ${kind} metadata.`,
-    });
+    return respondToUploadError(
+      res,
+      error,
+      `Failed to save ${kind} metadata.`,
+    );
   } finally {
     if (stored) {
       await deleteStoredFiles([file], "originals");
@@ -157,10 +189,11 @@ export const uploadSingleImage = async (req: Request, res: Response) => {
   } catch (error: unknown) {
     console.error("Single image upload error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to save image metadata.",
-    });
+    return respondToUploadError(
+      res,
+      error,
+      "Failed to save image metadata.",
+    );
   } finally {
     if (stored) {
       await deleteStoredFiles([file], "originals");
@@ -231,10 +264,11 @@ export const uploadMultipleImages = async (req: Request, res: Response) => {
   } catch (error: unknown) {
     console.error("Multiple image upload error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to save image metadata.",
-    });
+    return respondToUploadError(
+      res,
+      error,
+      "Failed to save image metadata.",
+    );
   } finally {
     if (stored) {
       await deleteStoredFiles(files, "originals");
@@ -566,7 +600,6 @@ export const getThumbnailImageFile = async (req: Request, res: Response) => {
 
 export const deleteMedia = async (req: Request, res: Response) => {
   const userId = req.user?.id;
-
   const imageId = Array.isArray(req.params.id)
     ? req.params.id[0]
     : req.params.id;
@@ -587,24 +620,30 @@ export const deleteMedia = async (req: Request, res: Response) => {
 
   const client = await pool.connect();
 
+  let transactionCommitted = false;
+  let deletionJob:
+    | { id: number; leaseToken: string }
+    | undefined;
+
   try {
-    // 1. Start transaction.
     await client.query("BEGIN");
 
-    // 2. Find media and lock its database record.
-    const imageResult = await client.query(
-      `
-      SELECT storage_key, thumbnail_key
-      FROM media_files
-      WHERE id = $1 AND user_id = $2
-      FOR UPDATE
-      `,
+    // Match the lock order used by generated-storage quota operations.
+    await acquireUserQuotaLock(client, userId);
+
+    const imageResult = await client.query<{
+      storage_key: string;
+      thumbnail_key: string | null;
+    }>(
+      `SELECT storage_key, thumbnail_key
+       FROM media_files
+       WHERE id = $1 AND user_id = $2
+       FOR UPDATE`,
       [imageId, userId],
     );
 
     if (imageResult.rows.length === 0) {
       await client.query("ROLLBACK");
-
       return res.status(404).json({
         success: false,
         message: "Media not found.",
@@ -613,92 +652,166 @@ export const deleteMedia = async (req: Request, res: Response) => {
 
     const { storage_key, thumbnail_key } = imageResult.rows[0];
 
-    // Validate storage keys before deleting database metadata.
     const isValidStorageKey = (key: string): boolean =>
       Boolean(key) &&
       !key.includes("\0") &&
       !key.includes("\\") &&
       !path.posix.isAbsolute(key) &&
-      !key.split("/").some(
-        (segment) => !segment || segment === "." || segment === "..",
+      key.split("/").every(
+        (segment) =>
+          segment.length > 0 &&
+          segment !== "." &&
+          segment !== "..",
       );
 
     if (
       !isValidStorageKey(storage_key) ||
-      (thumbnail_key !== null &&
-        thumbnail_key !== undefined &&
-        !isValidStorageKey(thumbnail_key))
+      (thumbnail_key !== null && !isValidStorageKey(thumbnail_key))
     ) {
       await client.query("ROLLBACK");
-
       return res.status(400).json({
         success: false,
         message: "Invalid file path.",
       });
     }
 
-    // 6. Delete database record.
-    const deleteResult = await client.query(
-      `
-      DELETE FROM media_files
-      WHERE id = $1 AND user_id = $2
-      RETURNING id
-      `,
+    // Snapshot generated objects before the media row's cascading deletes.
+    const generatedObjectsResult = await client.query<{
+      area: string;
+      storage_key: string;
+    }>(
+      `SELECT area, storage_key
+       FROM media_storage_objects
+       WHERE media_id = $1 AND user_id = $2`,
       [imageId, userId],
     );
 
-    if (deleteResult.rowCount === 0) {
-      await client.query("ROLLBACK");
+    // Reservations may represent objects already written to storage but
+    // not yet finalized in the object ledger.
+    const reservationsResult = await client.query<{
+      area: string;
+      storage_key: string;
+    }>(
+      `SELECT area, storage_key
+       FROM media_storage_reservations
+       WHERE media_id = $1 AND user_id = $2`,
+      [imageId, userId],
+    );
 
+    const objects: MediaDeletionObject[] = [
+      { area: "originals", key: storage_key },
+      ...(thumbnail_key
+        ? [{ area: "thumbnails" as const, key: thumbnail_key }]
+        : []),
+      ...generatedObjectsResult.rows.map((row) => ({
+        area: row.area as MediaDeletionObject["area"],
+        key: row.storage_key,
+      })),
+      ...reservationsResult.rows.map((row) => ({
+        area: row.area as MediaDeletionObject["area"],
+        key: row.storage_key,
+      })),
+    ];
+
+    // Deduplicate ledger/reservation entries that refer to the same object.
+    const uniqueObjects = Array.from(
+      new Map(
+        objects.map((object) => [
+          `${object.area}:${object.key}`,
+          object,
+        ]),
+      ).values(),
+    );
+
+    const prefixes: MediaDeletionPrefix[] = [
+      { area: "face-crops", prefix: imageId },
+      { area: "video-frames", prefix: imageId },
+    ];
+
+    // Persist the cleanup job in the same transaction as metadata deletion.
+    deletionJob = await enqueueMediaDeletionJob(client, {
+      userId,
+      mediaId: imageId,
+      objects: uniqueObjects,
+      prefixes,
+    });
+
+    const deleteResult = await client.query(
+      `DELETE FROM media_files
+       WHERE id = $1 AND user_id = $2
+       RETURNING id`,
+      [imageId, userId],
+    );
+
+    if (deleteResult.rowCount !== 1) {
+      await client.query("ROLLBACK");
       return res.status(404).json({
         success: false,
         message: "Media not found.",
       });
     }
 
-    // 7. Commit database deletion.
     await client.query("COMMIT");
+    transactionCommitted = true;
 
-    // 8. Delete original and derived files through storage.
+    // The API owns the initial lease. The background worker cannot claim
+    // this job while immediate cleanup is in progress.
     const storage = getMediaStorage();
-    const deleteStoredFile = async (area: "originals" | "thumbnails", key: string) => {
+
+    const cleanupResults: Array<{
+      area: string;
+      success: boolean;
+      error?: unknown;
+    }> = [];
+
+    const prefixResults: Array<{
+      area: string;
+      success: boolean;
+      error?: unknown;
+    }> = [];
+
+    for (const { area, key } of uniqueObjects) {
+      await renewMediaDeletionLease(
+        deletionJob.id,
+        deletionJob.leaseToken,
+      );
+
       try {
         await storage.deleteFile(area, key);
-        return true;
+        cleanupResults.push({ area, success: true });
       } catch (error) {
         console.error(`Storage deletion failed: ${area}/${key}`, error);
-        return false;
+        cleanupResults.push({ area, success: false, error });
       }
-    };
+    }
 
-    const deleteVideoFrames = async () => {
+    for (const { area, prefix } of prefixes) {
+      await renewMediaDeletionLease(
+        deletionJob.id,
+        deletionJob.leaseToken,
+      );
+
       try {
-        await storage.deletePrefix("video-frames", imageId);
-        return true;
+        await storage.deletePrefix(area, prefix);
+        prefixResults.push({ area, success: true });
       } catch (error) {
-        console.error(`Video frame deletion failed for media ${imageId}:`, error);
-        return false;
+        console.error(
+          `Storage prefix deletion failed: ${area}/${prefix}`,
+          error,
+        );
+        prefixResults.push({ area, success: false, error });
       }
-    };
+    }
 
-    const [originalDeleted, thumbnailDeleted, faceCropsDeleted, videoFramesDeleted] =
-      await Promise.all([
-        deleteStoredFile("originals", storage_key),
-        thumbnail_key
-          ? deleteStoredFile("thumbnails", thumbnail_key)
-          : Promise.resolve(true),
-        deleteFaceCropsForMedia(imageId).then(
-          () => true,
-          (error) => {
-            console.error(
-              `Face crop deletion failed for media ${imageId}:`,
-              error,
-            );
-            return false;
-          },
-        ),
-        deleteVideoFrames(),
-      ]);
+    const areaSucceeded = (area: string): boolean =>
+      [...cleanupResults, ...prefixResults]
+        .filter((result) => result.area === area)
+        .every((result) => result.success);
+
+    const originalDeleted = areaSucceeded("originals");
+    const thumbnailDeleted = areaSucceeded("thumbnails");
+    const faceCropsDeleted = areaSucceeded("face-crops");
+    const videoFramesDeleted = areaSucceeded("video-frames");
 
     const cleanupComplete =
       originalDeleted &&
@@ -706,12 +819,30 @@ export const deleteMedia = async (req: Request, res: Response) => {
       faceCropsDeleted &&
       videoFramesDeleted;
 
-    // 10. Return cleanup result.
+    if (cleanupComplete) {
+      await completeMediaDeletionJob(
+        deletionJob.id,
+        deletionJob.leaseToken,
+      );
+    } else {
+      const failures = [...cleanupResults, ...prefixResults]
+        .filter((result) => !result.success)
+        .map((result) => result.error);
+
+      await retryMediaDeletionJob(
+        deletionJob.id,
+        deletionJob.leaseToken,
+        new Error(
+          `Immediate media cleanup failed for ${failures.length} storage operation(s).`,
+        ),
+      );
+    }
+
     return res.status(200).json({
       success: true,
       metadataDeleted: true,
       originalDeleted,
-      fileDeleted: originalDeleted, // Backward compatibility for Image Gallery.
+      fileDeleted: originalDeleted,
       thumbnailDeleted,
       faceCropsDeleted,
       videoFramesDeleted,
@@ -721,13 +852,45 @@ export const deleteMedia = async (req: Request, res: Response) => {
         : "Media record deleted, but some associated files could not be removed.",
     });
   } catch (error: unknown) {
-    await client.query("ROLLBACK").catch(() => undefined);
-
     console.error("Delete media error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to delete media.",
+    if (!transactionCommitted) {
+      await client.query("ROLLBACK").catch(() => undefined);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to delete media.",
+      });
+    }
+
+    // Metadata is already deleted. Never roll back a committed transaction.
+    // Release the API lease into the retry queue if immediate cleanup failed.
+    if (deletionJob) {
+      try {
+        await retryMediaDeletionJob(
+          deletionJob.id,
+          deletionJob.leaseToken,
+          error,
+        );
+      } catch (retryError) {
+        console.error(
+          `Could not schedule retry for media deletion job ${deletionJob.id}:`,
+          retryError,
+        );
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      metadataDeleted: true,
+      originalDeleted: false,
+      fileDeleted: false,
+      thumbnailDeleted: false,
+      faceCropsDeleted: false,
+      videoFramesDeleted: false,
+      cleanupComplete: false,
+      message:
+        "Media record deleted, but storage cleanup was interrupted and has been scheduled for retry.",
     });
   } finally {
     client.release();
@@ -937,10 +1100,11 @@ export const uploadMultipleDocuments = async (
   } catch (error: unknown) {
     console.error("Document upload error:", error);
 
-    return res.status(500).json({
-      success: false,
-      message: "Failed to save document metadata.",
-    });
+    return respondToUploadError(
+      res,
+      error,
+      "Failed to save document metadata.",
+    );
   } finally {
     if (stored) {
       await deleteStoredFiles(files, "originals");

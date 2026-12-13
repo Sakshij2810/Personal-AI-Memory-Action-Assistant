@@ -1,4 +1,8 @@
 export const server_base_endpoints = {
+  admin: {
+    overview: "/api/v1/admin/overview",
+    users: "/api/v1/admin/users",
+  },
   auth: {
     login: "/api/v1/auth/login",
     logout: "/api/v1/auth/logout",
