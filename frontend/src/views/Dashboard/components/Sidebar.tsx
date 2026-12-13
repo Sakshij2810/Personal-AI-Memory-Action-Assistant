@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { GiTwoCoins } from "react-icons/gi";
+
 import { FiLogOut, FiPlus, FiSidebar, FiShield } from "react-icons/fi";
 
 import { REACT_APP_NAV_ROUTES } from "../../../Router/AppNavigation";
 import type { User } from "../../../types/user";
 import { useNavigate } from "react-router-dom";
-import { FaCirclePlus } from "react-icons/fa6";
+
 import { NAV_ITEMS, STORAGE_ITEMS } from "../types";
 import axios from "axios";
 import { toast } from "sonner";
@@ -239,7 +239,7 @@ const Sidebar = ({ user }: SidebarProps) => {
       <div className="border-t theme-border p-2.5 shrink-0">
         <ThemeSwitcher collapsed={!sidebarOpen} />
         {/* coins */}
-        <AnimatePresence>
+        {/* <AnimatePresence>
           {sidebarOpen && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -256,9 +256,9 @@ const Sidebar = ({ user }: SidebarProps) => {
                   <span className="text-[9px] uppercase tracking-wider theme-text-muted font-medium">
                     Interview Coins
                   </span>
-                  {/* <span className="text-xs font-bold text-white">
+                  <span className="text-xs font-bold text-white">
                     {user?.interviewCoin}
-                  </span> */}
+                  </span>
                 </div>
               </div>
               <div>
@@ -269,7 +269,7 @@ const Sidebar = ({ user }: SidebarProps) => {
               </div>
             </motion.div>
           )}
-        </AnimatePresence>
+        </AnimatePresence> */}
 
         <div
           className={`flex items-center gap-2 ${sidebarOpen ? "" : "justify-center"}`}
