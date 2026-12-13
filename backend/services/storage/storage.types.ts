@@ -11,6 +11,12 @@ export interface ByteRange {
   end?: number;
 }
 
+export interface StoredObject {
+  key: string;
+  sizeBytes: number;
+  lastModified: Date | null;
+}
+
 export interface PutFileInput {
   area: StorageArea;
   key: string;
@@ -28,6 +34,7 @@ export interface MediaStorage {
   ): Promise<Readable>;
   deleteFile(area: StorageArea, key: string): Promise<void>;
   deletePrefix(area: StorageArea, prefix: string): Promise<void>;
+  listFiles(area: StorageArea, prefix?: string): Promise<StoredObject[]>;
   fileExists(area: StorageArea, key: string): Promise<boolean>;
   withLocalFile<T>(
     area: StorageArea,

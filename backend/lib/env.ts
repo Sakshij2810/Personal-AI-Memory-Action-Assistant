@@ -82,8 +82,6 @@ const envSchema = z
       const requiredS3Fields = [
         "AWS_REGION",
         "AWS_S3_BUCKET",
-        "AWS_ACCESS_KEY_ID",
-        "AWS_SECRET_ACCESS_KEY",
       ] as const;
 
       for (const field of requiredS3Fields) {
@@ -94,6 +92,17 @@ const envSchema = z
             message: `${field} is required when MEDIA_STORAGE_PROVIDER is s3.`,
           });
         }
+      }
+
+      if (
+        Boolean(values.AWS_ACCESS_KEY_ID) !==
+        Boolean(values.AWS_SECRET_ACCESS_KEY)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["AWS_SECRET_ACCESS_KEY"],
+          message: "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be provided together.",
+        });
       }
     }
   });

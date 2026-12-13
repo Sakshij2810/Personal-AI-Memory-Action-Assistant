@@ -90,8 +90,41 @@ describe("upload staging service", () => {
       "S3 upload failed",
     );
 
-    expect(mocks.deleteFile).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteFile).toHaveBeenCalledWith("originals", "first.jpg");
+    expect(mocks.deleteFile).toHaveBeenCalledTimes(2);
+    expect(mocks.deleteFile).toHaveBeenNthCalledWith(
+      1,
+      "originals",
+      "first.jpg",
+    );
+    expect(mocks.deleteFile).toHaveBeenNthCalledWith(
+      2,
+      "originals",
+      "second.png",
+    );
+  });
+
+  it("rolls back the file whose upload operation fails", async () => {
+    mocks.putFile.mockRejectedValueOnce(new Error("Partial upload failure"));
+
+    const files = [
+      {
+        path: "/tmp/failed.jpg",
+        filename: "failed.jpg",
+        originalname: "failed.jpg",
+        mimetype: "image/jpeg",
+        size: 100,
+      },
+    ];
+
+    await expect(storeStagedFiles(files, "originals")).rejects.toThrow(
+      "Partial upload failure",
+    );
+
+    expect(mocks.deleteFile).toHaveBeenCalledOnce();
+    expect(mocks.deleteFile).toHaveBeenCalledWith(
+      "originals",
+      "failed.jpg",
+    );
   });
 
   it("cleans staged files without failing when a file is already missing", async () => {

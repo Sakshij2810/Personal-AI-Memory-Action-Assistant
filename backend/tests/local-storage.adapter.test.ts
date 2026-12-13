@@ -75,6 +75,49 @@ describe("LocalStorageAdapter", () => {
     ).rejects.toThrow("Invalid byte range.");
   });
 
+  it("lists stored files with their actual sizes", async () => {
+    const result = await adapter.listFiles(
+      "originals",
+      "storage-adapter-test",
+    );
+
+    const stored = result.find((item) => item.key === storageKey);
+
+    expect(stored).toBeDefined();
+    expect(stored?.sizeBytes).toBe(
+      Buffer.byteLength("MemoSphereAI storage test"),
+    );
+    expect(stored?.lastModified).toBeInstanceOf(Date);
+  });
+
+  it("matches literal key prefixes consistently with S3", async () => {
+    const siblingKey = `storage-adapter-testing/${path.posix.basename(storageKey)}`;
+
+    await adapter.putFile({
+      area: "originals",
+      key: siblingKey,
+      sourcePath,
+    });
+
+    try {
+      const result = await adapter.listFiles(
+        "originals",
+        "storage-adapter-test/",
+      );
+
+      expect(result.some((item) => item.key === storageKey)).toBe(true);
+      expect(result.some((item) => item.key === siblingKey)).toBe(true);
+    } finally {
+      await adapter.deleteFile("originals", siblingKey);
+    }
+  });
+
+  it("returns an empty inventory for a missing prefix", async () => {
+    await expect(
+      adapter.listFiles("originals", "missing-inventory-prefix"),
+    ).resolves.toEqual([]);
+  });
+
   it("checks whether a file exists", async () => {
     expect(await adapter.fileExists("originals", storageKey)).toBe(true);
     expect(
