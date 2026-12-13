@@ -15,6 +15,7 @@ import type {
   MediaStorage,
   PutFileInput,
   StorageArea,
+  StoredObject,
 } from "./storage.types.js";
 
 const storageRoots: Record<StorageArea, string> = {
@@ -134,6 +135,79 @@ export class LocalStorageAdapter implements MediaStorage {
   async deletePrefix(area: StorageArea, prefix: string): Promise<void> {
     const directory = resolveStoragePath(area, prefix, true);
     await fs.rm(directory, { recursive: true, force: true });
+  }
+
+  async listFiles(
+    area: StorageArea,
+    prefix = "",
+  ): Promise<StoredObject[]> {
+    const root = resolveStoragePath(area, "", true);
+    const normalizedPrefix = prefix.replace(/^\/+|\/+$/g, "");
+
+    if (normalizedPrefix.includes("\\")) {
+      throw new Error("Invalid storage prefix.");
+    }
+
+    if (normalizedPrefix) {
+      validateKey(normalizedPrefix);
+    }
+
+    // Match S3 semantics: prefixes match object keys, not directories.
+    const startDirectory = root;
+
+    const results: StoredObject[] = [];
+
+    const walk = async (directory: string): Promise<void> => {
+      let entries;
+
+      try {
+        entries = await fs.readdir(directory, { withFileTypes: true });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+          return;
+        }
+        throw error;
+      }
+
+      for (const entry of entries) {
+        const absolutePath = path.join(directory, entry.name);
+
+        if (entry.isSymbolicLink()) {
+          continue;
+        }
+
+        if (entry.isDirectory()) {
+          await walk(absolutePath);
+          continue;
+        }
+
+        if (!entry.isFile()) {
+          continue;
+        }
+
+        const stats = await fs.lstat(absolutePath);
+
+        if (!stats.isFile() || stats.isSymbolicLink()) {
+          continue;
+        }
+
+        const key = path.relative(root, absolutePath).split(path.sep).join("/");
+
+        if (normalizedPrefix && !key.startsWith(normalizedPrefix)) {
+          continue;
+        }
+
+        results.push({
+          key,
+          sizeBytes: stats.size,
+          lastModified: stats.mtime,
+        });
+      }
+    };
+
+    await walk(startDirectory);
+
+    return results.sort((a, b) => a.key.localeCompare(b.key));
   }
 
   async fileExists(area: StorageArea, key: string): Promise<boolean> {

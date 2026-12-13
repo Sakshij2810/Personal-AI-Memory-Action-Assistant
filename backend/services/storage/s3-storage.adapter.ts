@@ -23,6 +23,7 @@ import type {
   MediaStorage,
   PutFileInput,
   StorageArea,
+  StoredObject,
 } from "./storage.types.js";
 
 const MULTIPART_PART_SIZE = 8 * 1024 * 1024;
@@ -39,10 +40,6 @@ const VALID_AREAS = new Set<StorageArea>([
 interface S3Config {
   region: string;
   bucket: string;
-  credentials: {
-    accessKeyId: string;
-    secretAccessKey: string;
-  };
 }
 
 let cachedConfig: S3Config | undefined;
@@ -56,26 +53,15 @@ function getConfig(): S3Config {
   const {
     AWS_REGION,
     AWS_S3_BUCKET,
-    AWS_ACCESS_KEY_ID,
-    AWS_SECRET_ACCESS_KEY,
   } = env;
 
-  if (
-    !AWS_REGION ||
-    !AWS_S3_BUCKET ||
-    !AWS_ACCESS_KEY_ID ||
-    !AWS_SECRET_ACCESS_KEY
-  ) {
+  if (!AWS_REGION || !AWS_S3_BUCKET) {
     throw new Error("S3 storage configuration is incomplete.");
   }
 
   cachedConfig = {
     region: AWS_REGION,
     bucket: AWS_S3_BUCKET,
-    credentials: {
-      accessKeyId: AWS_ACCESS_KEY_ID,
-      secretAccessKey: AWS_SECRET_ACCESS_KEY,
-    },
   };
 
   return cachedConfig;
@@ -87,7 +73,6 @@ function getClient(): S3Client {
 
     cachedClient = new S3Client({
       region: config.region,
-      credentials: config.credentials,
     });
   }
 
@@ -296,6 +281,76 @@ export class S3StorageAdapter implements MediaStorage {
         throw new Error("S3 returned a truncated page without a continuation token.");
       }
     } while (continuationToken);
+  }
+
+  async listFiles(
+    area: StorageArea,
+    prefix = "",
+  ): Promise<StoredObject[]> {
+    validateArea(area);
+
+    const normalizedPrefix = prefix.replace(/^\/+|\/+$/g, "");
+
+    if (normalizedPrefix.includes("\\")) {
+      throw new Error("Invalid storage prefix.");
+    }
+
+    if (normalizedPrefix) {
+      validateKey(normalizedPrefix);
+    }
+
+    const objectPrefix = normalizedPrefix
+      ? `${area}/${normalizedPrefix}`
+      : `${area}/`;
+
+    const results: StoredObject[] = [];
+    let continuationToken: string | undefined;
+
+    do {
+      const page = await getClient().send(
+        new ListObjectsV2Command({
+          Bucket: getBucket(),
+          Prefix: objectPrefix,
+          ContinuationToken: continuationToken,
+        }),
+      );
+
+      for (const item of page.Contents ?? []) {
+        if (
+          !item.Key ||
+          !item.Key.startsWith(objectPrefix) ||
+          typeof item.Size !== "number" ||
+          !Number.isSafeInteger(item.Size) ||
+          item.Size < 0
+        ) {
+          continue;
+        }
+
+        const key = item.Key.slice(area.length + 1);
+
+        if (!key) {
+          continue;
+        }
+
+        results.push({
+          key,
+          sizeBytes: item.Size,
+          lastModified: item.LastModified ?? null,
+        });
+      }
+
+      continuationToken = page.IsTruncated
+        ? page.NextContinuationToken
+        : undefined;
+
+      if (page.IsTruncated && !continuationToken) {
+        throw new Error(
+          "S3 returned a truncated inventory page without a continuation token.",
+        );
+      }
+    } while (continuationToken);
+
+    return results.sort((a, b) => a.key.localeCompare(b.key));
   }
 
   async fileExists(area: StorageArea, key: string): Promise<boolean> {

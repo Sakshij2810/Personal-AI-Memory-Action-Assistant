@@ -21,14 +21,14 @@ export const storeStagedFiles = async (
 
   try {
     for (const file of files) {
+      storedKeys.push(file.filename);
+
       await storage.putFile({
         area,
         key: file.filename,
         sourcePath: file.path,
         contentType: file.mimetype,
       });
-
-      storedKeys.push(file.filename);
     }
   } catch (error) {
     const cleanupResults = await Promise.allSettled(

@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   send: vi.fn(),
   uploadDone: vi.fn(),
+  clientConfig: undefined as
+    | { region?: string; credentials?: unknown }
+    | undefined,
 }));
 
 vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
@@ -16,6 +19,13 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
   return {
     ...actual,
     S3Client: class {
+      constructor(config: {
+        region?: string;
+        credentials?: unknown;
+      }) {
+        mocks.clientConfig = config;
+      }
+
       send = mocks.send;
     },
   };
@@ -32,8 +42,6 @@ vi.mock("../lib/env.js", () => ({
   env: {
     AWS_REGION: "ap-southeast-2",
     AWS_S3_BUCKET: "memosphereai-test-bucket",
-    AWS_ACCESS_KEY_ID: "test-access-key",
-    AWS_SECRET_ACCESS_KEY: "test-secret-key",
   },
 }));
 
@@ -79,6 +87,10 @@ describe("S3StorageAdapter", () => {
     });
 
     expect(mocks.uploadDone).toHaveBeenCalledOnce();
+    expect(mocks.clientConfig).toMatchObject({
+      region: "ap-southeast-2",
+    });
+    expect(mocks.clientConfig).not.toHaveProperty("credentials");
   });
 
   it("downloads a file as a buffer", async () => {
@@ -129,6 +141,126 @@ describe("S3StorageAdapter", () => {
     ).rejects.toThrow("Invalid byte range.");
 
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("lists objects and their actual sizes from S3", async () => {
+    mocks.send
+      .mockResolvedValueOnce({
+        Contents: [
+          {
+            Key: "originals/user-1/a.txt",
+            Size: 123,
+            LastModified: new Date("2026-12-01T00:00:00.000Z"),
+          },
+        ],
+        IsTruncated: true,
+        NextContinuationToken: "inventory-next",
+      })
+      .mockResolvedValueOnce({
+        Contents: [
+          {
+            Key: "originals/user-1/b.txt",
+            Size: 456,
+            LastModified: new Date("2026-12-02T00:00:00.000Z"),
+          },
+        ],
+        IsTruncated: false,
+      });
+
+    const result = await adapter.listFiles("originals", "user-1");
+
+    expect(result).toHaveLength(2);
+    expect(result.map((item) => item.key)).toEqual([
+      "user-1/a.txt",
+      "user-1/b.txt",
+    ]);
+    expect(result.map((item) => item.sizeBytes)).toEqual([123, 456]);
+    expect(mocks.send).toHaveBeenCalledTimes(2);
+    expect(mocks.send.mock.calls[0][0]).toBeInstanceOf(
+      ListObjectsV2Command,
+    );
+    expect(mocks.send.mock.calls[1][0].input.ContinuationToken).toBe(
+      "inventory-next",
+    );
+  });
+
+  it("rejects unsafe inventory prefixes", async () => {
+    await expect(
+      adapter.listFiles("originals", "../outside"),
+    ).rejects.toThrow("Invalid storage key.");
+
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("lists the complete storage area when prefix is empty", async () => {
+    mocks.send.mockResolvedValueOnce({
+      Contents: [
+        { Key: "originals/a.txt", Size: 10 },
+        { Key: "originals/nested/b.txt", Size: 20 },
+        { Key: "thumbnails/c.jpg", Size: 30 },
+        { Key: "originals/", Size: 0 },
+      ],
+      IsTruncated: false,
+    });
+
+    const result = await adapter.listFiles("originals");
+
+    expect(result.map((item) => item.key)).toEqual([
+      "a.txt",
+      "nested/b.txt",
+    ]);
+
+    expect(mocks.send.mock.calls[0][0].input.Prefix).toBe(
+      "originals/",
+    );
+  });
+
+  it("rejects invalid storage areas when listing files", async () => {
+    await expect(
+      adapter.listFiles("invalid" as "originals"),
+    ).rejects.toThrow("Invalid storage area.");
+
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("rejects backslashes in inventory prefixes", async () => {
+    await expect(
+      adapter.listFiles("originals", "user-1\\\\private"),
+    ).rejects.toThrow("Invalid storage prefix.");
+
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("rejects truncated inventory responses without continuation tokens", async () => {
+    mocks.send.mockResolvedValueOnce({
+      Contents: [],
+      IsTruncated: true,
+    });
+
+    await expect(
+      adapter.listFiles("originals"),
+    ).rejects.toThrow(
+      "S3 returned a truncated inventory page without a continuation token.",
+    );
+  });
+
+  it("ignores objects outside the requested prefix", async () => {
+    mocks.send.mockResolvedValueOnce({
+      Contents: [
+        { Key: "originals/user-1/a.txt", Size: 10 },
+        { Key: "originals/user-10/b.txt", Size: 20 },
+        { Key: "thumbnails/user-1/c.txt", Size: 30 },
+        { Key: "originals/user-1/invalid.txt", Size: -1 },
+      ],
+      IsTruncated: false,
+    });
+
+    const result = await adapter.listFiles("originals", "user-1");
+
+    expect(result.map((item) => item.key)).toEqual([
+      "user-1/a.txt",
+      "user-10/b.txt",
+    ]);
   });
 
   it("deletes an individual object", async () => {
