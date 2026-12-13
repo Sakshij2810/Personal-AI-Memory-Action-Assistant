@@ -7,17 +7,20 @@ import type { Request, Response, NextFunction } from "express";
 import multer from "multer";
 
 import { uploadStagingDir } from "../config/upload-staging.js";
+import { env } from "../lib/env.js";
 
 mkdirSync(uploadStagingDir, { recursive: true });
 
 export const AUDIO_LIMITS = {
-  fileSize: 500 * 1024 * 1024,
-  durationSeconds: 60 * 60,
+  fileSize: env.MAX_AUDIO_SIZE_MB * 1024 * 1024,
+  durationMinutes: env.MAX_AUDIO_DURATION_MINUTES,
+  durationSeconds: env.MAX_AUDIO_DURATION_MINUTES * 60,
 } as const;
 
 export const VIDEO_LIMITS = {
-  fileSize: 100 * 1024 * 1024,
-  durationSeconds: 30 * 60,
+  fileSize: env.MAX_VIDEO_SIZE_MB * 1024 * 1024,
+  durationMinutes: env.MAX_VIDEO_DURATION_MINUTES,
+  durationSeconds: env.MAX_VIDEO_DURATION_MINUTES * 60,
 } as const;
 
 export const AUDIO_MIME_TYPES = [
@@ -243,8 +246,8 @@ const validateMediaUpload = (kind: MediaKind) => {
           success: false,
           message:
             kind === "audio"
-              ? "Audio duration must not exceed 60 minutes."
-              : "Video duration must not exceed 30 minutes.",
+              ?  `Audio duration must not exceed ${AUDIO_LIMITS.durationMinutes} minutes.`
+              : `Video duration must not exceed ${VIDEO_LIMITS.durationMinutes} minutes.`,
         });
       }
 

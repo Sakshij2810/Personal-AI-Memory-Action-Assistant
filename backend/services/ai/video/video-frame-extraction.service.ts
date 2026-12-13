@@ -4,6 +4,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 
 import { getMediaStorage } from "../../../services/storage/storage.service.js";
+import { env } from "../../../lib/env.js";
 import {
   reserveGeneratedStorage,
   releaseGeneratedStorage,
@@ -13,6 +14,7 @@ const TARGET_INTERVAL_SECONDS = 10;
 const MAX_FRAMES = 30;
 const JPEG_QUALITY = 3;
 const FFMPEG_TIMEOUT_MS = 60_000;
+const MAX_VIDEO_DURATION_SECONDS = env.MAX_VIDEO_DURATION_MINUTES * 60;
 
 export interface ExtractedVideoFrame {
   frameIndex: number;
@@ -37,8 +39,8 @@ export function getVideoFrameTimestamps(durationSeconds: number): number[] {
     throw new Error("Invalid video duration for frame extraction.");
   }
 
-  if (durationSeconds > 30 * 60) {
-    throw new Error("Video duration exceeds the 30-minute processing limit.");
+  if (durationSeconds > MAX_VIDEO_DURATION_SECONDS) {
+    throw new Error(`Video duration exceeds the ${env.MAX_VIDEO_DURATION_MINUTES}-minute processing limit.`);
   }
 
   const intervalSeconds = Math.max(

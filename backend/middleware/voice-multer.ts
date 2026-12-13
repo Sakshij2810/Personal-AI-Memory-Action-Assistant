@@ -3,9 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import multer from "multer";
+import { env } from "../lib/env.js";
 
 export const VOICE_UPLOAD_LIMITS = {
-  fileSize: 15 * 1024 * 1024,
+  fileSize: env.MAX_VOICE_SIZE_MB * 1024 * 1024,
 } as const;
 
 export const VOICE_MIME_EXTENSIONS: Record<string, string> = {

@@ -31,6 +31,28 @@ const envSchema = z
     BETA_MAX_USERS: z.coerce.number().int().positive().max(1000000).default(100),
     ADMIN_EMAILS: z.string().default(""),
 
+    // Per-user media quotas
+    MAX_IMAGES_PER_USER: z.coerce.number().int().positive().max(10000).default(50),
+    MAX_AUDIO_PER_USER: z.coerce.number().int().positive().max(1000).default(10),
+    MAX_VIDEOS_PER_USER: z.coerce.number().int().positive().max(1000).default(10),
+    MAX_DOCUMENTS_PER_USER: z.coerce.number().int().positive().max(1000).default(10),
+    MAX_STORAGE_MB_PER_USER: z.coerce.number().int().positive().max(1048576).default(1024),
+
+    // Maximum upload file sizes, in MB
+    MAX_IMAGE_SIZE_MB: z.coerce.number().int().positive().max(1024).default(10),
+    MAX_DOCUMENT_SIZE_MB: z.coerce.number().int().positive().max(1024).default(20),
+    MAX_AUDIO_SIZE_MB: z.coerce.number().int().positive().max(4096).default(500),
+    MAX_VIDEO_SIZE_MB: z.coerce.number().int().positive().max(4096).default(100),
+    MAX_VOICE_SIZE_MB: z.coerce.number().int().positive().max(1024).default(15),
+
+    // Maximum audio/video duration, in minutes
+    MAX_AUDIO_DURATION_MINUTES: z.coerce.number().int().positive().max(1440).default(60),
+    MAX_VIDEO_DURATION_MINUTES: z.coerce.number().int().positive().max(1440).default(30),
+
+    // Maximum files accepted in one upload request
+    MAX_IMAGES_PER_UPLOAD: z.coerce.number().int().positive().max(100).default(20),
+    MAX_DOCUMENTS_PER_UPLOAD: z.coerce.number().int().positive().max(100).default(10),
+
     // Database
     DATABASE_URL: z.string().min(1),
     PGSSL: z

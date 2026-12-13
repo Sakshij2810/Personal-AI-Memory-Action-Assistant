@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import multer from "multer";
+import { env } from "../lib/env.js";
 
 import { uploadStagingDir } from "../config/upload-staging.js";
 
@@ -41,11 +42,16 @@ const fileFilter: multer.Options["fileFilter"] = (_req, file, cb) => {
   }
 };
 
+export const DOCUMENT_UPLOAD_LIMITS = {
+  fileSize: env.MAX_DOCUMENT_SIZE_MB * 1024 * 1024,
+  files: env.MAX_DOCUMENTS_PER_UPLOAD,
+} as const;
+
 export const uploadDocuments = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 20 * 1024 * 1024,
-    files: 10,
+    fileSize: DOCUMENT_UPLOAD_LIMITS.fileSize,
+    files: DOCUMENT_UPLOAD_LIMITS.files,
   },
 });

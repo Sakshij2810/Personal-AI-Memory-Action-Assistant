@@ -23,8 +23,8 @@ import {
   uploadVideoMedia,
 } from "../controllers/media.controller.js";
 
-import { upload } from "../middleware/multer.js";
-import { uploadDocuments } from "../middleware/document-multer.js";
+import { upload, IMAGE_LIMITS } from "../middleware/multer.js";
+import { uploadDocuments, DOCUMENT_UPLOAD_LIMITS } from "../middleware/document-multer.js";
 import {
   uploadAudio as uploadAudioMiddleware,
   uploadVideo as uploadVideoMiddleware,
@@ -39,14 +39,14 @@ mediaRouter.post("/upload/single", upload.single("image"), uploadSingleImage);
 
 mediaRouter.post(
   "/upload/multiple",
-  upload.array("images", 20),
+  upload.array("images", IMAGE_LIMITS.files),
   uploadMultipleImages,
 );
 
 // Document uploads
 mediaRouter.post(
   "/upload/documents",
-  uploadDocuments.array("documents", 10),
+  uploadDocuments.array("documents", DOCUMENT_UPLOAD_LIMITS.files),
   uploadMultipleDocuments,
 );
 

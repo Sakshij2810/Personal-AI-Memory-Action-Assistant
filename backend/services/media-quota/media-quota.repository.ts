@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import type { PoolClient } from "pg";
+import { env } from "../../lib/env.js";
 
 export type MediaQuotaCategory =
   | "image"
@@ -12,11 +13,11 @@ export interface QuotaFile {
 }
 
 export const MEDIA_QUOTAS = {
-  image: 50,
-  audio: 10,
-  video: 10,
-  document: 10,
-  storageBytes: 1024 * 1024 * 1024,
+  image: env.MAX_IMAGES_PER_USER,
+  audio: env.MAX_AUDIO_PER_USER,
+  video: env.MAX_VIDEOS_PER_USER,
+  document: env.MAX_DOCUMENTS_PER_USER,
+  storageBytes: env.MAX_STORAGE_MB_PER_USER * 1024 * 1024,
 } as const;
 
 export class MediaQuotaExceededError extends Error {

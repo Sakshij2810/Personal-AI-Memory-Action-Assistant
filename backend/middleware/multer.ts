@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import multer from "multer";
+import { env } from "../lib/env.js";
 
 import { uploadStagingDir } from "../config/upload-staging.js";
 
@@ -11,8 +12,8 @@ fs.mkdirSync(uploadPath, { recursive: true });
 const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp"];
 
 export const IMAGE_LIMITS = {
-  fileSize: 10 * 1024 * 1024,
-  files: 20,
+  fileSize: env.MAX_IMAGE_SIZE_MB * 1024 * 1024,
+  files: env.MAX_IMAGES_PER_UPLOAD,
 } as const;
 
 const mimeExtensions: Record<string, string> = {

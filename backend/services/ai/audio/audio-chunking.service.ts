@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
+import { env } from "../../../lib/env.js";
+
 import {
   transcribeAudio,
   type TranscribedWord,
@@ -12,6 +14,7 @@ const CHUNK_SECONDS = 28 * 60;
 const CHUNK_OVERLAP_SECONDS = 1;
 const CHUNK_MIME_TYPE = "audio/mpeg";
 const FFMPEG_TIMEOUT_MS = 5 * 60 * 1000;
+const MAX_AUDIO_DURATION_SECONDS = env.MAX_AUDIO_DURATION_MINUTES * 60;
 
 export interface AudioChunkRange {
   boundarySeconds: number;
@@ -26,8 +29,8 @@ export function getAudioChunkRanges(
     throw new Error("Invalid audio duration for chunk transcription.");
   }
 
-  if (durationSeconds > 60 * 60) {
-    throw new Error("Audio duration exceeds the 60-minute processing limit.");
+  if (durationSeconds > MAX_AUDIO_DURATION_SECONDS) {
+    throw new Error(`Audio duration exceeds the ${env.MAX_AUDIO_DURATION_MINUTES}-minute processing limit.`);
   }
 
   const ranges: AudioChunkRange[] = [];
@@ -174,8 +177,8 @@ export async function transcribeAudioWithChunks(
     throw new Error("Invalid audio duration for chunk transcription.");
   }
 
-  if (durationSeconds > 60 * 60) {
-    throw new Error("Audio duration exceeds the 60-minute processing limit.");
+  if (durationSeconds > MAX_AUDIO_DURATION_SECONDS) {
+    throw new Error(`Audio duration exceeds the ${env.MAX_AUDIO_DURATION_MINUTES}-minute processing limit.`);
   }
 
   if (durationSeconds <= CHUNK_SECONDS) {
