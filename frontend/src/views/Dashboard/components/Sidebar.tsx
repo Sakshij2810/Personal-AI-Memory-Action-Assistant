@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { GiArtificialHive, GiTwoCoins } from "react-icons/gi";
+import { GiTwoCoins } from "react-icons/gi";
 import { FiLogOut, FiPlus, FiSidebar, FiShield } from "react-icons/fi";
 
 import { REACT_APP_NAV_ROUTES } from "../../../Router/AppNavigation";
@@ -12,6 +12,8 @@ import axios from "axios";
 import { toast } from "sonner";
 import { useLogout } from "../../../hooks/useAuth";
 import ThemeSwitcher from "../../../components/common/ThemeSwitcher";
+
+import logo from "../../../assets/logo.png";
 
 export interface SidebarProps {
   user: User;
@@ -63,19 +65,12 @@ const Sidebar = ({ user }: SidebarProps) => {
         }`}
       >
         {sidebarOpen && (
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg theme-accent flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(0,0,0,0.25)]">
-              <GiArtificialHive size={19} />
-            </div>
-            <motion.span
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.15 }}
-              className="font-extrabold text-sm tracking-tight theme-text whitespace-nowrap"
-            >
-              MemoSphereAI
-            </motion.span>
-          </div>
+          <a href="#home" className="flex items-center ">
+            <img src={logo} width={60} height={60} />
+            <span>
+              memosphere<span style={{ color: "#aaa" }}>ai</span>
+            </span>
+          </a>
         )}
 
         <div className="flex items-center ">
