@@ -1,6 +1,5 @@
-// frontend/hooks/useAuth.ts
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import {
   fetchCurrentUser,
   loginWithGoogle,
@@ -14,34 +13,44 @@ export function useCurrentUser() {
     queryKey: ["current-user"],
     queryFn: fetchCurrentUser,
     staleTime: 5 * 60 * 1000,
-    retry: false,
+
+    retry: (failureCount, error: unknown) => {
+      const status = axios.isAxiosError(error)
+        ? error.response?.status
+        : undefined;
+
+      if (status === 401 || status === 403) return false;
+
+      if (status !== undefined && status >= 400 && status < 500) {
+        return false;
+      }
+
+      return failureCount < 24;
+    },
+
+    retryDelay: (attemptIndex) =>
+      Math.min(1000 * 2 ** attemptIndex, 10000),
+
+    refetchOnWindowFocus: false,
   });
 }
 
-// Google login mutation.
 export function useGoogleLogin() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async () => {
-      // 1. Open Google authentication popup.
       const result = await signInWithPopup(auth, provider);
-
-      // 2. Get Firebase ID token.
       const token = await result.user.getIdToken();
-
-      // 3. Authenticate with our backend.
       return loginWithGoogle(token);
     },
 
     onSuccess: (userData) => {
-      // Update the existing current-user query cache.
       queryClient.setQueryData(["current-user"], userData);
     },
   });
 }
 
-// Logout mutation.
 export function useLogout() {
   const queryClient = useQueryClient();
 
@@ -50,7 +59,6 @@ export function useLogout() {
 
     onSuccess: (data) => {
       if (data?.success) {
-        // Remove cached user-specific data after successful logout.
         queryClient.clear();
       }
     },
